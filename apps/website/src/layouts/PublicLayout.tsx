@@ -153,13 +153,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           isHome ? 'fixed left-0 right-0 top-0' : 'sticky top-0'
         } ${
           isTransparent
-            ? 'border-transparent bg-transparent text-white'
+            ? 'border-transparent bg-transparent text-[#111827]'
             : 'border-[#E2E8F0] bg-white/90 text-[#111827] shadow-sm backdrop-blur-md'
         }`}
       >
         <div className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
           <Link to="/" className="inline-flex min-h-[44px] min-w-0 shrink-0 items-center">
-            <IjtemaLogo compact inverted={isTransparent} />
+            <IjtemaLogo compact />
           </Link>
 
           <nav
@@ -175,8 +175,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   `inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors ${
                     isTransparent
                       ? isActive
-                        ? 'bg-white/15 text-[#D8B979]'
-                        : 'text-white/90 hover:bg-white/10 hover:text-white'
+                        ? 'bg-white/90 text-[#064E3B] shadow-sm'
+                        : 'text-[#111827] hover:bg-white/75 hover:text-[#064E3B]'
                       : isActive
                         ? 'bg-[#E8F5EC] text-[#064E3B]'
                         : 'text-[#334155] hover:bg-[#F8FAF9] hover:text-[#111827]'
@@ -196,12 +196,12 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               aria-label={`Text size ${scaleBadge}. Activate to change text size.`}
               className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-sm font-bold transition-colors sm:px-3 ${
                 isTransparent
-                  ? 'border-white/25 bg-[#041F17]/55 text-white hover:border-[#D8B979]'
+                  ? 'border-[#CBD5E1]/90 bg-white/85 text-[#111827] backdrop-blur-sm hover:border-[#064E3B] hover:text-[#064E3B]'
                   : 'border-[#CBD5E1] bg-[#F8FAF9] text-[#111827] hover:border-[#064E3B] hover:text-[#064E3B]'
               }`}
             >
               <Type
-                className={`h-4 w-4 shrink-0 ${isTransparent ? 'text-[#D8B979]' : 'text-[#064E3B]'}`}
+                className="h-4 w-4 shrink-0 text-[#064E3B]"
                 aria-hidden="true"
               />
               <span>{scaleBadge}</span>
@@ -209,9 +209,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
             <div className="relative hidden md:block">
               <Globe
-                className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                  isTransparent ? 'text-[#D8B979]' : 'text-[#064E3B]'
-                }`}
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#064E3B]"
                 aria-hidden="true"
               />
               <label htmlFor="header-lang-select" className="sr-only">
@@ -223,7 +221,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 onChange={(e) => setLocale(e.target.value as SupportedLocale)}
                 className={`min-h-[44px] appearance-none rounded-xl border pl-9 pr-8 text-sm font-semibold transition-colors focus:outline-none ${
                   isTransparent
-                    ? 'border-white/25 bg-[#041F17]/55 text-white hover:border-[#D8B979] focus:border-[#D8B979]'
+                    ? 'border-[#CBD5E1]/90 bg-white/85 text-[#111827] backdrop-blur-sm hover:border-[#064E3B] focus:border-[#064E3B]'
                     : 'border-[#CBD5E1] bg-[#F8FAF9] text-[#111827] hover:border-[#064E3B] focus:border-[#064E3B]'
                 }`}
               >
@@ -234,9 +232,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 ))}
               </select>
               <ChevronDown
-                className={`pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                  isTransparent ? 'text-white/80' : 'text-[#475569]'
-                }`}
+                className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#475569]"
                 aria-hidden="true"
               />
             </div>
@@ -249,11 +245,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               }}
               aria-label={t('nav.search')}
               aria-expanded={searchOpen}
-              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors sm:px-4 ${
-                isTransparent
-                  ? 'bg-white text-[#052E23] hover:bg-[#D8B979]'
-                  : 'bg-[#064E3B] text-white hover:bg-[#047857]'
-              }`}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-[#064E3B] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#047857] sm:px-4"
             >
               <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="ml-1.5 hidden xl:inline">{t('nav.search')}</span>
@@ -271,7 +263,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               aria-controls="mobile-nav-drawer"
               className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 text-sm font-semibold transition-colors sm:px-3 lg:hidden ${
                 isTransparent
-                  ? 'border-white/25 bg-[#041F17]/55 text-white hover:border-[#D8B979]'
+                  ? 'border-[#CBD5E1]/90 bg-white/85 text-[#111827] backdrop-blur-sm hover:border-[#064E3B]'
                   : 'border-[#CBD5E1] bg-white text-[#111827] hover:border-[#064E3B]'
               }`}
             >

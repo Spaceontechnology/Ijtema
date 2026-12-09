@@ -124,22 +124,28 @@ export function HomePage() {
     <div>
       {/* Atmospheric Architectural Hero + Contained Search Card */}
       {isVisible('hero') ? (
-        <section className="relative flex flex-col justify-between overflow-hidden bg-[#041F17] pb-6 pt-20 text-white sm:min-h-[720px] sm:pb-12 sm:pt-36 lg:min-h-[820px] lg:pt-44">
+        <section className="relative flex flex-col justify-between overflow-hidden bg-[#E5EAEF] pb-6 pt-20 text-[#111827] sm:min-h-[720px] sm:pb-12 sm:pt-36 lg:min-h-[820px] lg:pt-44">
           <picture className="pointer-events-none absolute inset-0 h-full w-full">
-            <source srcSet="/images/hero-calligraphy.webp" type="image/webp" />
+            <source
+              media="(min-width: 768px)"
+              srcSet="/images/hero-desktop.webp"
+              type="image/webp"
+            />
+            <source media="(min-width: 768px)" srcSet="/images/hero-desktop.jpg" />
+            <source srcSet="/images/hero-mobile.webp" type="image/webp" />
             <img
-              src="/images/hero-calligraphy.jpg"
+              src="/images/hero-mobile.jpg"
               alt=""
-              width={1344}
-              height={756}
+              width={1080}
+              height={1920}
               fetchPriority="high"
               decoding="async"
-              className="h-full w-full object-cover object-center"
+              className="h-full w-full object-cover object-bottom md:object-center"
             />
           </picture>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#041F17]/75 via-[#041F17]/35 to-[#041F17]/90"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F8FAF9]/55 via-transparent to-[#041F17]/25"
           />
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-between px-4 sm:px-6">
@@ -148,25 +154,25 @@ export function HomePage() {
                 <div className="mb-5">
                   <Link
                     to={`/events/${ongoingEvents[0].slug}`}
-                    className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-white/25 bg-[#041F17]/90 px-4 py-1.5 text-sm font-bold text-white hover:border-[#D8B979]"
+                    className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#CBD5E1] bg-white/95 px-4 py-1.5 text-sm font-bold text-[#111827] shadow-sm hover:border-[#064E3B]"
                   >
                     <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2 py-0.5 text-xs font-bold text-[#B91C1C]">
                       <span className="h-2 w-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
                       <span>{t('cards.liveNow')}</span>
                     </span>
                     <span className="truncate">{ongoingEvents[0].title}</span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[#D8B979]" aria-hidden="true" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
                   </Link>
                 </div>
               )}
 
-              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
+              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.25rem]">
                 {isEnglish ? (
                   heroSection?.title && heroSection.title !== 'Find Ijtema Across India' ? (
                     heroSection.title
                   ) : (
                     <>
-                      Find Ijtema <span className="text-[#D8B979]">Across India</span>
+                      Find Ijtema <span className="text-[#064E3B]">Across India</span>
                     </>
                   )
                 ) : (
@@ -174,32 +180,32 @@ export function HomePage() {
                 )}
               </h1>
 
-              <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-[#E8F5EC] sm:text-lg">
+              <p className="mx-auto mt-4 max-w-2xl text-base font-medium leading-relaxed text-[#1E293B] sm:text-lg">
                 {isEnglish && heroSection?.subtitle ? heroSection.subtitle : t('hero.description')}
               </p>
 
               <div className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-6 sm:flex sm:flex-row sm:items-center sm:justify-center sm:gap-3">
                 <Link
                   to="/ijtema"
-                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-xl bg-[#D8B979] px-5 text-base font-bold text-[#052E23] transition-colors hover:bg-[#C9A96E] sm:w-auto"
+                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-xl bg-[#064E3B] px-5 text-base font-bold text-white shadow-sm transition-colors hover:bg-[#047857] sm:w-auto"
                 >
                   <span>{t('hero.primaryCta')}</span>
-                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#052E23] text-white">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D8B979] text-[#052E23]">
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </span>
                 </Link>
                 <Link
                   to="/calendar"
-                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/30 bg-[#041F17]/80 px-5 text-base font-semibold text-white transition-colors hover:border-white hover:bg-[#052E23] sm:w-auto"
+                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#064E3B]/30 bg-white/90 px-5 text-base font-semibold text-[#064E3B] shadow-sm transition-colors hover:border-[#064E3B] hover:bg-white sm:w-auto"
                 >
-                  <Calendar className="h-5 w-5 shrink-0 text-[#D8B979]" aria-hidden="true" />
+                  <Calendar className="h-5 w-5 shrink-0 text-[#064E3B]" aria-hidden="true" />
                   <span>{t('hero.calendarCta')}</span>
                 </Link>
               </div>
             </div>
 
             {isVisible('search_filters') && (
-              <div className="mx-auto mt-6 w-full max-w-[1160px] rounded-2xl border border-white/15 bg-white p-4 text-left text-[#111827] shadow-lg sm:mt-14 sm:p-7 lg:mt-16">
+              <div className="mx-auto mt-6 w-full max-w-[1160px] rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left text-[#111827] shadow-lg sm:mt-14 sm:p-7 lg:mt-16">
                 <h2 className="mb-4 text-lg font-bold text-[#111827]">
                   {t('filters.panelTitle')}
                 </h2>
