@@ -1,0 +1,594 @@
+import bcrypt from 'bcryptjs';
+import type { Request, Response } from 'express';
+import { announcementUpsertSchema, userCreateSchema } from '@ijtema/shared';
+import { storeUploadedFile } from '../config/cloudinary.js';
+import {
+  ActivityLog,
+  Announcement,
+  City,
+  ContactEnquiry,
+  District,
+  EventCategory,
+  FAQ,
+  HomepageSection,
+  Media,
+  Menu,
+  Notification,
+  Page,
+  Permission,
+  Role,
+  Setting,
+  State,
+  User,
+  Venue,
+} from '../models/index.js';
+import { AppError } from '../utils/AppError.js';
+import { recordActivityLog } from '../utils/audit.js';
+import { slugify } from '../utils/slugify.js';
+
+export async function adminListStates(_req: Request, res: Response): Promise<void> {
+  const states = await State.find().sort({ name: 1 }).lean();
+  res.json({ success: true, data: states });
+}
+
+export async function adminCreateState(req: Request, res: Response): Promise<void> {
+  const { name, code, type, translations, isActive } = req.body;
+  if (!name || !code) throw new AppError(400, 'Name and code are required');
+  const state = await State.create({
+    name,
+    slug: slugify(req.body.slug || name),
+    code: String(code).toUpperCase(),
+    type: type || 'state',
+    translations,
+    isActive: isActive ?? true,
+  });
+  res.status(201).json({ success: true, data: state });
+}
+
+export async function adminUpdateState(req: Request, res: Response): Promise<void> {
+  const updated = await State.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  if (!updated) throw new AppError(404, 'State not found', 'NOT_FOUND');
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteState(req: Request, res: Response): Promise<void> {
+  const districtCount = await District.countDocuments({ state: req.params.id });
+  if (districtCount > 0) {
+    throw new AppError(409, 'Remove or reassign districts before deleting this state');
+  }
+  await State.findByIdAndDelete(req.params.id);
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListDistricts(req: Request, res: Response): Promise<void> {
+  const filter: Record<string, unknown> = {};
+  if (req.query.state) filter.state = req.query.state;
+  const districts = await District.find(filter)
+    .populate('state', 'name slug code')
+    .sort({ name: 1 })
+    .lean();
+  res.json({ success: true, data: districts });
+}
+
+export async function adminCreateDistrict(req: Request, res: Response): Promise<void> {
+  const { name, state, translations, isActive } = req.body;
+  if (!name || !state) throw new AppError(400, 'District name and state are required');
+  const st = await State.findById(state).lean();
+  if (!st) throw new AppError(400, 'Parent state does not exist');
+
+  const district = await District.create({
+    name,
+    slug: slugify(req.body.slug || `${name}-${st.code}`),
+    state,
+    translations,
+    isActive: isActive ?? true,
+  });
+  res.status(201).json({ success: true, data: district });
+}
+
+export async function adminUpdateDistrict(req: Request, res: Response): Promise<void> {
+  if (req.body.state) {
+    const st = await State.findById(req.body.state).lean();
+    if (!st) throw new AppError(400, 'Parent state does not exist');
+  }
+  const updated = await District.findByIdAndUpdate(req.params.id, req.body, { new: true })
+    .populate('state', 'name slug code');
+  if (!updated) throw new AppError(404, 'District not found', 'NOT_FOUND');
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteDistrict(req: Request, res: Response): Promise<void> {
+  await District.findByIdAndDelete(req.params.id);
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListCities(req: Request, res: Response): Promise<void> {
+  const filter: Record<string, unknown> = {};
+  if (req.query.district) filter.district = req.query.district;
+  const cities = await City.find(filter)
+    .populate('state', 'name slug')
+    .populate('district', 'name slug')
+    .sort({ name: 1 })
+    .lean();
+  res.json({ success: true, data: cities });
+}
+
+export async function adminCreateCity(req: Request, res: Response): Promise<void> {
+  const { name, state, district, isActive } = req.body;
+  const dist = await District.findById(district).lean();
+  if (!dist || String(dist.state) !== String(state)) {
+    throw new AppError(400, 'District must belong to the selected state');
+  }
+  const city = await City.create({
+    name,
+    slug: slugify(req.body.slug || `${name}-${dist.slug}`),
+    state,
+    district,
+    isActive: isActive ?? true,
+  });
+  res.status(201).json({ success: true, data: city });
+}
+
+export async function adminUpdateCity(req: Request, res: Response): Promise<void> {
+  const updated = await City.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  if (!updated) throw new AppError(404, 'City not found', 'NOT_FOUND');
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteCity(req: Request, res: Response): Promise<void> {
+  await City.findByIdAndDelete(req.params.id);
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListVenues(_req: Request, res: Response): Promise<void> {
+  const venues = await Venue.find()
+    .populate('state', 'name slug')
+    .populate('district', 'name slug')
+    .populate('city', 'name slug')
+    .sort({ name: 1 })
+    .lean();
+  res.json({ success: true, data: venues });
+}
+
+export async function adminCreateVenue(req: Request, res: Response): Promise<void> {
+  const { state, district, name } = req.body;
+  const dist = await District.findById(district).lean();
+  if (!dist || String(dist.state) !== String(state)) {
+    throw new AppError(400, 'District must belong to the selected state');
+  }
+  const venue = await Venue.create({
+    ...req.body,
+    slug: slugify(req.body.slug || `${name}-${Date.now()}`),
+  });
+  res.status(201).json({ success: true, data: venue });
+}
+
+export async function adminUpdateVenue(req: Request, res: Response): Promise<void> {
+  const updated = await Venue.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  if (!updated) throw new AppError(404, 'Venue not found', 'NOT_FOUND');
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteVenue(req: Request, res: Response): Promise<void> {
+  await Venue.findByIdAndDelete(req.params.id);
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListCategories(_req: Request, res: Response): Promise<void> {
+  const categories = await EventCategory.find().sort({ name: 1 }).lean();
+  res.json({ success: true, data: categories });
+}
+
+export async function adminCreateCategory(req: Request, res: Response): Promise<void> {
+  const cat = await EventCategory.create({
+    ...req.body,
+    slug: slugify(req.body.slug || req.body.name),
+  });
+  res.status(201).json({ success: true, data: cat });
+}
+
+export async function adminListAnnouncements(_req: Request, res: Response): Promise<void> {
+  const items = await Announcement.find()
+    .populate('event', 'title slug')
+    .populate('state', 'name slug')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ success: true, data: items });
+}
+
+export async function adminCreateAnnouncement(req: Request, res: Response): Promise<void> {
+  const input = announcementUpsertSchema.parse(req.body);
+  const item = await Announcement.create({
+    ...input,
+    slug: `${slugify(input.title)}-${Date.now().toString(36)}`,
+    event: input.event || null,
+    state: input.state || null,
+    expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+    publishedAt: input.isPublished ? new Date() : undefined,
+    createdBy: req.user!.id,
+  });
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'announcement.create',
+    entityType: 'Announcement',
+    entityId: String(item._id),
+    summary: `Created announcement "${item.title}"`,
+  });
+
+  res.status(201).json({ success: true, data: item });
+}
+
+export async function adminUpdateAnnouncement(req: Request, res: Response): Promise<void> {
+  const input = announcementUpsertSchema.partial().parse(req.body);
+  const updated = await Announcement.findByIdAndUpdate(
+    req.params.id,
+    {
+      ...input,
+      ...(input.event !== undefined ? { event: input.event || null } : {}),
+      ...(input.state !== undefined ? { state: input.state || null } : {}),
+      ...(input.expiresAt !== undefined
+        ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null }
+        : {}),
+    },
+    { new: true },
+  );
+  if (!updated) throw new AppError(404, 'Announcement not found', 'NOT_FOUND');
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'announcement.update',
+    entityType: 'Announcement',
+    entityId: String(updated._id),
+    summary: `Updated announcement "${updated.title}"`,
+  });
+
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteAnnouncement(req: Request, res: Response): Promise<void> {
+  const deleted = await Announcement.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError(404, 'Announcement not found', 'NOT_FOUND');
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListMedia(_req: Request, res: Response): Promise<void> {
+  const items = await Media.find()
+    .populate('event', 'title slug')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ success: true, data: items });
+}
+
+export async function adminUploadMedia(req: Request, res: Response): Promise<void> {
+  if (req.file) {
+    const stored = await storeUploadedFile(req.file, String(req.body.folder || 'general'));
+    const kind =
+      (req.body.kind as 'image' | 'document' | 'poster' | 'video_link') ||
+      (req.file.mimetype.startsWith('image/') ? 'image' : 'document');
+    const created = await Media.create({
+      title: req.body.title || req.file.originalname,
+      url: stored.url,
+      publicId: stored.publicId,
+      storage: stored.storage,
+      folder: req.body.folder || 'general',
+      mimeType: req.file.mimetype,
+      sizeBytes: req.file.size,
+      altText: req.body.altText || req.body.title || req.file.originalname,
+      kind,
+      event: req.body.event || null,
+      uploadedBy: req.user!.id,
+    });
+    res.status(201).json({ success: true, data: created });
+    return;
+  }
+
+  if (req.body.url) {
+    const created = await Media.create({
+      title: req.body.title || 'External Media',
+      url: req.body.url,
+      storage: 'external',
+      folder: req.body.folder || 'general',
+      mimeType: req.body.mimeType || 'text/html',
+      altText: req.body.altText || req.body.title || 'Media asset',
+      kind: req.body.kind || 'video_link',
+      event: req.body.event || null,
+      uploadedBy: req.user!.id,
+    });
+    res.status(201).json({ success: true, data: created });
+    return;
+  }
+
+  throw new AppError(400, 'Please provide a file upload or external URL');
+}
+
+export async function adminDeleteMedia(req: Request, res: Response): Promise<void> {
+  await Media.findByIdAndDelete(req.params.id);
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListPages(_req: Request, res: Response): Promise<void> {
+  const pages = await Page.find().sort({ isSystem: -1, title: 1 }).lean();
+  res.json({ success: true, data: pages });
+}
+
+export async function adminCreatePage(req: Request, res: Response): Promise<void> {
+  const page = await Page.create({
+    ...req.body,
+    slug: slugify(req.body.slug || req.body.title),
+    updatedBy: req.user!.id,
+  });
+  res.status(201).json({ success: true, data: page });
+}
+
+export async function adminUpdatePage(req: Request, res: Response): Promise<void> {
+  const updated = await Page.findByIdAndUpdate(
+    req.params.id,
+    { ...req.body, updatedBy: req.user!.id },
+    { new: true },
+  );
+  if (!updated) throw new AppError(404, 'Page not found', 'NOT_FOUND');
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeletePage(req: Request, res: Response): Promise<void> {
+  const page = await Page.findById(req.params.id);
+  if (!page) throw new AppError(404, 'Page not found', 'NOT_FOUND');
+  if (page.isSystem) throw new AppError(400, 'System legal/policy pages cannot be deleted');
+  await page.deleteOne();
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListHomepageSections(_req: Request, res: Response): Promise<void> {
+  const sections = await HomepageSection.find().sort({ order: 1 }).lean();
+  res.json({ success: true, data: sections });
+}
+
+export async function adminUpdateHomepageSections(req: Request, res: Response): Promise<void> {
+  const items = Array.isArray(req.body.sections) ? req.body.sections : [];
+  const results = [];
+  for (const item of items) {
+    if (!item._id) continue;
+    const updated = await HomepageSection.findByIdAndUpdate(
+      item._id,
+      {
+        title: item.title,
+        subtitle: item.subtitle,
+        isVisible: item.isVisible,
+        order: item.order,
+        content: item.content,
+        translations: item.translations,
+      },
+      { new: true },
+    );
+    if (updated) results.push(updated);
+  }
+  res.json({ success: true, data: results });
+}
+
+export async function adminListMenus(_req: Request, res: Response): Promise<void> {
+  const menus = await Menu.find().sort({ location: 1 }).lean();
+  res.json({ success: true, data: menus });
+}
+
+export async function adminUpdateMenu(req: Request, res: Response): Promise<void> {
+  const updated = await Menu.findOneAndUpdate(
+    { location: req.params.location },
+    { name: req.body.name, items: req.body.items },
+    { new: true, upsert: true },
+  );
+  res.json({ success: true, data: updated });
+}
+
+export async function adminListFaqs(_req: Request, res: Response): Promise<void> {
+  const faqs = await FAQ.find().sort({ order: 1, createdAt: 1 }).lean();
+  res.json({ success: true, data: faqs });
+}
+
+export async function adminCreateFaq(req: Request, res: Response): Promise<void> {
+  const faq = await FAQ.create(req.body);
+  res.status(201).json({ success: true, data: faq });
+}
+
+export async function adminUpdateFaq(req: Request, res: Response): Promise<void> {
+  const updated = await FAQ.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  if (!updated) throw new AppError(404, 'FAQ not found', 'NOT_FOUND');
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteFaq(req: Request, res: Response): Promise<void> {
+  await FAQ.findByIdAndDelete(req.params.id);
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListEnquiries(_req: Request, res: Response): Promise<void> {
+  const items = await ContactEnquiry.find()
+    .populate('event', 'title slug')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ success: true, data: items });
+}
+
+export async function adminUpdateEnquiry(req: Request, res: Response): Promise<void> {
+  const updated = await ContactEnquiry.findByIdAndUpdate(
+    req.params.id,
+    { status: req.body.status, adminNotes: req.body.adminNotes, reviewedBy: req.user!.id },
+    { new: true },
+  );
+  if (!updated) throw new AppError(404, 'Enquiry not found', 'NOT_FOUND');
+  res.json({ success: true, data: updated });
+}
+
+export async function adminListNotifications(_req: Request, res: Response): Promise<void> {
+  const items = await Notification.find().sort({ createdAt: -1 }).limit(30).lean();
+  res.json({ success: true, data: items });
+}
+
+export async function adminMarkNotificationsRead(_req: Request, res: Response): Promise<void> {
+  await Notification.updateMany({ isRead: false }, { isRead: true });
+  res.json({ success: true, data: { markedRead: true } });
+}
+
+export async function adminListUsers(_req: Request, res: Response): Promise<void> {
+  const users = await User.find()
+    .populate('role', 'name slug')
+    .populate('assignedStates', 'name slug code')
+    .populate('assignedDistricts', 'name slug')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ success: true, data: users });
+}
+
+export async function adminCreateUser(req: Request, res: Response): Promise<void> {
+  const input = userCreateSchema.parse(req.body);
+  const role = await Role.findOne({ slug: input.roleSlug }).lean();
+  if (!role) throw new AppError(400, 'Role not found');
+
+  const passwordHash = await bcrypt.hash(input.password, 12);
+  const user = await User.create({
+    name: input.name,
+    email: input.email.toLowerCase(),
+    passwordHash,
+    role: role._id,
+    assignedStates: input.assignedStates,
+    assignedDistricts: input.assignedDistricts,
+    assignedEvents: input.assignedEvents,
+    isActive: input.isActive,
+  });
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'user.create',
+    entityType: 'User',
+    entityId: String(user._id),
+    summary: `Created user ${user.name} (${role.name})`,
+  });
+
+  const populated = await User.findById(user._id)
+    .populate('role', 'name slug')
+    .populate('assignedStates', 'name slug')
+    .populate('assignedDistricts', 'name slug');
+  res.status(201).json({ success: true, data: populated });
+}
+
+export async function adminUpdateUser(req: Request, res: Response): Promise<void> {
+  const updatePayload: Record<string, unknown> = {
+    name: req.body.name,
+    isActive: req.body.isActive,
+    assignedStates: req.body.assignedStates,
+    assignedDistricts: req.body.assignedDistricts,
+    assignedEvents: req.body.assignedEvents,
+  };
+  if (req.body.roleSlug) {
+    const role = await Role.findOne({ slug: req.body.roleSlug }).lean();
+    if (!role) throw new AppError(400, 'Invalid role');
+    updatePayload.role = role._id;
+  }
+  if (req.body.password) {
+    updatePayload.passwordHash = await bcrypt.hash(String(req.body.password), 12);
+  }
+
+  Object.keys(updatePayload).forEach(
+    (k) => updatePayload[k] === undefined && delete updatePayload[k],
+  );
+
+  const updated = await User.findByIdAndUpdate(req.params.id, updatePayload, { new: true })
+    .populate('role', 'name slug')
+    .populate('assignedStates', 'name slug')
+    .populate('assignedDistricts', 'name slug');
+  if (!updated) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'user.update',
+    entityType: 'User',
+    entityId: String(updated._id),
+    summary: `Updated user permissions or profile for ${updated.name}`,
+  });
+
+  res.json({ success: true, data: updated });
+}
+
+export async function adminListRoles(_req: Request, res: Response): Promise<void> {
+  const [roles, permissions] = await Promise.all([
+    Role.find().sort({ name: 1 }).lean(),
+    Permission.find().sort({ module: 1, code: 1 }).lean(),
+  ]);
+  res.json({ success: true, data: { roles, permissions } });
+}
+
+export async function adminUpdateRole(req: Request, res: Response): Promise<void> {
+  const role = await Role.findById(req.params.id);
+  if (!role) throw new AppError(404, 'Role not found', 'NOT_FOUND');
+  if (role.slug === 'super_admin') {
+    throw new AppError(400, 'Super Admin permissions cannot be restricted');
+  }
+
+  const permissionCodes: string[] = Array.isArray(req.body.permissionCodes)
+    ? req.body.permissionCodes
+    : role.permissionCodes;
+  const matchedPerms = await Permission.find({ code: { $in: permissionCodes } }).lean();
+
+  role.name = req.body.name ?? role.name;
+  role.description = req.body.description ?? role.description;
+  role.permissionCodes = permissionCodes;
+  role.permissions = matchedPerms.map((p) => p._id);
+  await role.save();
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'role.update',
+    entityType: 'Role',
+    entityId: String(role._id),
+    summary: `Updated permissions for role ${role.name}`,
+  });
+
+  res.json({ success: true, data: role });
+}
+
+export async function adminListActivityLogs(req: Request, res: Response): Promise<void> {
+  const limit = Math.min(200, Number(req.query.limit ?? 50));
+  const logs = await ActivityLog.find().sort({ createdAt: -1 }).limit(limit).lean();
+  res.json({ success: true, data: logs });
+}
+
+export async function adminGetSettings(_req: Request, res: Response): Promise<void> {
+  const settings = await Setting.findOne({ key: 'global' }).lean();
+  res.json({ success: true, data: settings });
+}
+
+export async function adminUpdateSettings(req: Request, res: Response): Promise<void> {
+  const updated = await Setting.findOneAndUpdate(
+    { key: 'global' },
+    req.body,
+    { new: true, upsert: true },
+  );
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'settings.update',
+    entityType: 'Setting',
+    entityId: String(updated._id),
+    summary: 'Updated global website settings',
+  });
+
+  res.json({ success: true, data: updated });
+}

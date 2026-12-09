@@ -1,0 +1,120 @@
+import type { ApiResponse, UserSummaryDTO } from '@ijtema/shared';
+import { useAuthStore } from '../stores/useAuthStore';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
+function readCookie(name: string): string | null {
+  const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
+  return match ? decodeURIComponent(match[2]) : null;
+}
+
+let inFlightRefresh: Promise<boolean> | null = null;
+
+async function tryRefresh(): Promise<boolean> {
+  if (inFlightRefresh) return inFlightRefresh;
+  const csrf = useAuthStore.getState().csrfToken || readCookie('csrf_token');
+  if (!csrf) return false;
+
+  inFlightRefresh = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrf,
+        },
+      });
+      if (!res.ok) return false;
+      const body = await res.json();
+      if (body?.data?.accessToken && body?.data?.user) {
+        useAuthStore.getState().setSession({
+          accessToken: body.data.accessToken,
+          csrfToken: body.data.csrfToken,
+          user: body.data.user,
+        });
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+
+  return inFlightRefresh;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit & { skipAuthRefresh?: boolean } = {},
+): Promise<ApiResponse<T>> {
+  const state = useAuthStore.getState();
+  const headers = new Headers(options.headers);
+  const isFormData = options.body instanceof FormData;
+  if (!isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (state.accessToken) {
+    headers.set('Authorization', `Bearer ${state.accessToken}`);
+  }
+  const csrf = state.csrfToken || readCookie('csrf_token');
+  if (csrf && options.method && !['GET', 'HEAD', 'OPTIONS'].includes(options.method.toUpperCase())) {
+    headers.set('x-csrf-token', csrf);
+  }
+
+  let res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+
+  if (res.status === 401 && !options.skipAuthRefresh) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      const nextToken = useAuthStore.getState().accessToken;
+      if (nextToken) headers.set('Authorization', `Bearer ${nextToken}`);
+      res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+        credentials: 'include',
+      });
+    } else {
+      useAuthStore.getState().clearSession();
+    }
+  }
+
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body?.message || `Request failed (${res.status})`);
+  }
+  return body as ApiResponse<T>;
+}
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    apiRequest<{ accessToken: string; csrfToken: string; user: UserSummaryDTO }>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+        skipAuthRefresh: true,
+      },
+    ),
+  logout: () =>
+    apiRequest('/auth/logout', { method: 'POST', skipAuthRefresh: true }),
+  refreshSession: () => tryRefresh(),
+  forgotPassword: (email: string) =>
+    apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+      skipAuthRefresh: true,
+    }),
+  resetPassword: (token: string, password: string) =>
+    apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+      skipAuthRefresh: true,
+    }),
+};

@@ -1,0 +1,53 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongo:27017/ijtema_india
+      PORT: 5000
+    depends_on:
+      - mongo
+    ports:
+      - "5000:5000"
+    volumes:
+      - uploads_data:/app/apps/server/uploads
+
+  website:
+    build:
+      context: .
+      dockerfile: apps/website/Dockerfile
+    restart: unless-stopped
+    environment:
+      WEBSITE_PORT: 5173
+      API_ORIGIN: http://server:5000
+    depends_on:
+      - server
+    ports:
+      - "5173:5173"
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "5174:80"
+
+volumes:
+  mongo_data:
+  uploads_data:

@@ -1,0 +1,171 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../app.js';
+import { connectDatabase, disconnectDatabase } from '../config/db.js';
+import { env } from '../config/env.js';
+import { District, EventCategory, State } from '../models/index.js';
+import { ensureSeeded } from '../seeders/seed.js';
+
+const app = createApp();
+
+describe('Ijtema India REST API', () => {
+  beforeAll(async () => {
+    await connectDatabase();
+    await ensureSeeded(true);
+  });
+
+  afterAll(async () => {
+    await disconnectDatabase();
+  });
+
+  it('returns healthy status with Asia/Kolkata timezone', async () => {
+    const res = await request(app).get('/api/v1/health');
+    expect(res.status).toBe(200);
+    expect(res.body.timezone).toBe('Asia/Kolkata');
+  });
+
+  it('serves home payload with ongoing, upcoming, states, and announcements', async () => {
+    const res = await request(app).get('/api/v1/home');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.ongoingEvents.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.data.upcomingEvents.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.data.states.length).toBe(36);
+    expect(res.body.data.ongoingEvents[0].computedStatus.lifecycleStatus).toBe('ongoing');
+  });
+
+  it('filters events by state, status, and search query', async () => {
+    const res = await request(app).get('/api/v1/events?state=gujarat&status=upcoming');
+    expect(res.status).toBe(200);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
+    for (const ev of res.body.data) {
+      expect(ev.state.slug).toBe('gujarat');
+      expect(['upcoming', 'starting_today']).toContain(ev.computedStatus.lifecycleStatus);
+    }
+
+    const completedRes = await request(app).get('/api/v1/events?status=completed');
+    expect(completedRes.status).toBe(200);
+    expect(completedRes.body.data.some((e: { slug: string }) => e.slug === 'rajasthan-state-ijtema-2026')).toBe(true);
+  });
+
+  it('validates and accepts public contact enquiries', async () => {
+    const badRes = await request(app).post('/api/v1/contact').send({ name: 'A' });
+    expect(badRes.status).toBe(422);
+
+    const goodRes = await request(app).post('/api/v1/contact').send({
+      name: 'Imran Patel',
+      email: 'imran@example.org',
+      subject: 'Station bus timetable clarification',
+      message: 'Please confirm morning bus pickup availability from Kalupur station.',
+    });
+    expect(goodRes.status).toBe(201);
+    expect(goodRes.body.success).toBe(true);
+  });
+
+  it('generates XML sitemap with published events and excludes drafts', async () => {
+    const res = await request(app).get('/sitemap.xml');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('/ijtema/gujarat/ahmedabad/gujarat-state-ijtema-2026');
+  });
+
+  it('rejects unauthenticated admin requests and enforces CSRF + rotating refresh tokens', async () => {
+    const unauth = await request(app).get('/api/v1/admin/dashboard');
+    expect(unauth.status).toBe(401);
+
+    const agent = request.agent(app);
+    const loginRes = await agent.post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.accessToken).toBeTruthy();
+    expect(loginRes.body.data.csrfToken).toBeTruthy();
+
+    // Refresh without CSRF header fails
+    const noCsrf = await agent.post('/api/v1/auth/refresh');
+    expect(noCsrf.status).toBe(403);
+
+    // Refresh with CSRF header succeeds and rotates token
+    const refreshed = await agent
+      .post('/api/v1/auth/refresh')
+      .set('x-csrf-token', loginRes.body.data.csrfToken);
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.accessToken).toBeTruthy();
+  });
+
+  it('enforces state-level RBAC scope and invalid state-district rejection', async () => {
+    const stateLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'gujarat.admin@ijtemaindia.org',
+      password: 'DemoRole@2026!',
+    });
+    expect(stateLogin.status).toBe(200);
+    const token = stateLogin.body.data.accessToken;
+
+    const [gujarat, maharashtra, rajkot, pune, cat] = await Promise.all([
+      State.findOne({ slug: 'gujarat' }),
+      State.findOne({ slug: 'maharashtra' }),
+      District.findOne({ slug: 'rajkot' }),
+      District.findOne({ slug: 'pune' }),
+      EventCategory.findOne({ slug: 'district-ijtema' }),
+    ]);
+
+    // Attempt to create in Maharashtra (outside Gujarat State Admin scope) -> 403
+    const forbidden = await request(app)
+      .post('/api/v1/admin/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Pune Unauthorized Test',
+        summary: 'Attempt outside assigned state scope.',
+        description: 'Should be rejected by backend RBAC scope verification.',
+        category: String(cat!._id),
+        state: String(maharashtra!._id),
+        district: String(pune!._id),
+        venueName: 'Test Ground',
+        venueAddress: 'Pune, Maharashtra',
+        startDateTime: '2027-01-10T02:30:00.000Z',
+        endDateTime: '2027-01-12T14:30:00.000Z',
+        organizerName: 'Test Organizer',
+      });
+    expect(forbidden.status).toBe(403);
+
+    // Attempt mismatched Gujarat + Pune -> 400
+    const mismatch = await request(app)
+      .post('/api/v1/admin/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Mismatched Geography Test',
+        summary: 'Mismatched state and district combination.',
+        description: 'Should fail hierarchy validation.',
+        category: String(cat!._id),
+        state: String(gujarat!._id),
+        district: String(pune!._id),
+        venueName: 'Test Ground',
+        venueAddress: 'Gujarat',
+        startDateTime: '2027-01-10T02:30:00.000Z',
+        endDateTime: '2027-01-12T14:30:00.000Z',
+        organizerName: 'Test Organizer',
+      });
+    expect(mismatch.status).toBe(400);
+
+    // Valid Gujarat + Rajkot creation succeeds
+    const valid = await request(app)
+      .post('/api/v1/admin/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Gondal Road District Gathering',
+        summary: 'Valid Gujarat State Admin submission.',
+        description: 'Created by Gujarat State Admin within assigned scope.',
+        category: String(cat!._id),
+        state: String(gujarat!._id),
+        district: String(rajkot!._id),
+        venueName: 'Gondal Road Sector',
+        venueAddress: 'Rajkot, Gujarat',
+        startDateTime: '2027-01-15T02:30:00.000Z',
+        endDateTime: '2027-01-17T14:30:00.000Z',
+        organizerName: 'Rajkot Desk',
+        publicationStatus: 'draft',
+      });
+    expect(valid.status).toBe(201);
+    expect(valid.body.data.slug).toBe('gondal-road-district-gathering');
+  });
+});

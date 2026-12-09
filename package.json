@@ -1,0 +1,28 @@
+{
+  "name": "ijtema-india",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ijtema India - All India Ijtema Information Portal (MERN Monorepo)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,website,admin -c green,cyan,yellow \"npm run dev -w @ijtema/server\" \"npm run dev -w @ijtema/website\" \"npm run dev -w @ijtema/admin\"",
+    "dev:server": "npm run dev -w @ijtema/server",
+    "dev:website": "npm run dev -w @ijtema/website",
+    "dev:admin": "npm run dev -w @ijtema/admin",
+    "build": "npm run build -w @ijtema/shared && npm run build -w @ijtema/server && npm run build -w @ijtema/website && npm run build -w @ijtema/admin",
+    "seed": "npm run seed -w @ijtema/server",
+    "create-admin": "npm run create-admin -w @ijtema/server",
+    "test": "npm run test -w @ijtema/shared && npm run test -w @ijtema/server && npm run test -w @ijtema/website",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

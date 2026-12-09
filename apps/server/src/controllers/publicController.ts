@@ -1,0 +1,798 @@
+import type { Request, Response } from 'express';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc.js';
+import timezone from 'dayjs/plugin/timezone.js';
+import {
+  APP_TIMEZONE,
+  contactEnquirySchema,
+  type LifecycleStatus,
+} from '@ijtema/shared';
+import { env } from '../config/env.js';
+import { sendMail } from '../config/mailer.js';
+import {
+  Announcement,
+  ContactEnquiry,
+  District,
+  EventCategory,
+  FAQ,
+  HomepageSection,
+  IjtemaEvent,
+  Media,
+  Menu,
+  Page,
+  Setting,
+  State,
+} from '../models/index.js';
+import { AppError } from '../utils/AppError.js';
+import { createAdminNotification } from '../utils/audit.js';
+import { serializeEvent } from '../utils/eventSerializer.js';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+function basePublishedFilter() {
+  return {
+    publicationStatus: 'published',
+    $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }],
+  };
+}
+
+async function resolveStateId(stateParam?: string): Promise<string | null> {
+  if (!stateParam) return null;
+  if (/^[0-9a-fA-F]{24}$/.test(stateParam)) return stateParam;
+  const doc = await State.findOne({ slug: stateParam.toLowerCase() }).lean();
+  return doc ? String(doc._id) : null;
+}
+
+async function resolveDistrictId(districtParam?: string): Promise<string | null> {
+  if (!districtParam) return null;
+  if (/^[0-9a-fA-F]{24}$/.test(districtParam)) return districtParam;
+  const doc = await District.findOne({ slug: districtParam.toLowerCase() }).lean();
+  return doc ? String(doc._id) : null;
+}
+
+async function resolveCategoryId(catParam?: string): Promise<string | null> {
+  if (!catParam) return null;
+  if (/^[0-9a-fA-F]{24}$/.test(catParam)) return catParam;
+  const doc = await EventCategory.findOne({ slug: catParam.toLowerCase() }).lean();
+  return doc ? String(doc._id) : null;
+}
+
+export async function getHome(_req: Request, res: Response): Promise<void> {
+  const now = new Date();
+  const [
+    settings,
+    sections,
+    announcements,
+    publishedEvents,
+    states,
+    categories,
+    headerMenu,
+    footerQuickMenu,
+    footerLegalMenu,
+  ] = await Promise.all([
+    Setting.findOne({ key: 'global' }).lean(),
+    HomepageSection.find().sort({ order: 1 }).lean(),
+    Announcement.find({
+      isPublished: true,
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+    })
+      .populate('event', 'title slug')
+      .populate('state', 'name slug')
+      .sort({ isUrgent: -1, publishedAt: -1 })
+      .limit(10)
+      .lean(),
+    IjtemaEvent.find(basePublishedFilter())
+      .populate('category', 'name slug translations')
+      .populate('state', 'name slug code type translations')
+      .populate('district', 'name slug translations')
+      .populate('city', 'name slug')
+      .sort({ startDateTime: 1 })
+      .lean(),
+    State.find({ isActive: true }).sort({ name: 1 }).lean(),
+    EventCategory.find({ isActive: true }).sort({ name: 1 }).lean(),
+    Menu.findOne({ location: 'header' }).lean(),
+    Menu.findOne({ location: 'footer_quick' }).lean(),
+    Menu.findOne({ location: 'footer_legal' }).lean(),
+  ]);
+
+  const serialized = publishedEvents.map((e) =>
+    serializeEvent(e, { publicOnly: true, now }),
+  );
+
+  const ongoingEvents = serialized.filter(
+    (e) => e.computedStatus.lifecycleStatus === 'ongoing',
+  );
+
+  const upcomingEvents = serialized
+    .filter(
+      (e) =>
+        e.computedStatus.lifecycleStatus === 'upcoming' ||
+        e.computedStatus.lifecycleStatus === 'starting_today',
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.startDateTime as string | Date).getTime() -
+        new Date(b.startDateTime as string | Date).getTime(),
+    );
+
+  const stateCounts = new Map<
+    string,
+    { upcomingCount: number; ongoingCount: number; completedCount: number }
+  >();
+  for (const ev of serialized) {
+    const stateObj = ev.state as unknown as { _id?: unknown };
+    const stId = String(stateObj?._id ?? ev.state);
+    const current = stateCounts.get(stId) ?? {
+      upcomingCount: 0,
+      ongoingCount: 0,
+      completedCount: 0,
+    };
+    const lc = ev.computedStatus.lifecycleStatus;
+    if (lc === 'ongoing') current.ongoingCount += 1;
+    else if (lc === 'upcoming' || lc === 'starting_today') current.upcomingCount += 1;
+    else if (lc === 'completed') current.completedCount += 1;
+    stateCounts.set(stId, current);
+  }
+
+  const enrichedStates = states.map((s) => ({
+    ...s,
+    ...(stateCounts.get(String(s._id)) ?? {
+      upcomingCount: 0,
+      ongoingCount: 0,
+      completedCount: 0,
+    }),
+  }));
+
+  res.json({
+    success: true,
+    data: {
+      settings,
+      sections,
+      announcements,
+      ongoingEvents,
+      upcomingEvents: upcomingEvents.slice(0, 9),
+      states: enrichedStates,
+      categories,
+      menus: {
+        header: headerMenu,
+        footer_quick: footerQuickMenu,
+        footer_legal: footerLegalMenu,
+      },
+    },
+    meta: {
+      serverTimeUtc: now.toISOString(),
+      timezone: APP_TIMEZONE,
+    },
+  });
+}
+
+export async function listEvents(req: Request, res: Response): Promise<void> {
+  const now = new Date();
+  const {
+    q,
+    state,
+    district,
+    category,
+    status,
+    dateFrom,
+    dateTo,
+    sort = 'date_asc',
+    page = '1',
+    limit = '12',
+  } = req.query as Record<string, string | undefined>;
+
+  const filter: Record<string, unknown> = basePublishedFilter();
+
+  if (q && q.trim()) {
+    const regex = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$and = [
+      {
+        $or: [
+          { title: regex },
+          { summary: regex },
+          { venueName: regex },
+          { venueAddress: regex },
+          { organizerName: regex },
+        ],
+      },
+    ];
+  }
+
+  if (state) {
+    const stateId = await resolveStateId(state);
+    if (!stateId) {
+      res.json({
+        success: true,
+        data: [],
+        meta: { page: 1, limit: 12, total: 0, totalPages: 0, serverTimeUtc: now.toISOString() },
+      });
+      return;
+    }
+    filter.state = stateId;
+  }
+
+  if (district) {
+    const districtId = await resolveDistrictId(district);
+    if (!districtId) {
+      res.json({
+        success: true,
+        data: [],
+        meta: { page: 1, limit: 12, total: 0, totalPages: 0, serverTimeUtc: now.toISOString() },
+      });
+      return;
+    }
+    filter.district = districtId;
+  }
+
+  if (category) {
+    const catId = await resolveCategoryId(category);
+    if (catId) filter.category = catId;
+  }
+
+  if (dateFrom || dateTo) {
+    const range: Record<string, Date> = {};
+    if (dateFrom) {
+      range.$gte = dayjs.tz(dateFrom, APP_TIMEZONE).startOf('day').toDate();
+    }
+    if (dateTo) {
+      range.$lte = dayjs.tz(dateTo, APP_TIMEZONE).endOf('day').toDate();
+    }
+    filter.startDateTime = range;
+  }
+
+  const rawEvents = await IjtemaEvent.find(filter)
+    .populate('category', 'name slug translations')
+    .populate('state', 'name slug code type translations')
+    .populate('district', 'name slug translations')
+    .populate('city', 'name slug')
+    .lean();
+
+  let serialized = rawEvents.map((e) => serializeEvent(e, { publicOnly: true, now }));
+
+  if (status && status !== 'all') {
+    const normalizedStatus = status.toLowerCase();
+    serialized = serialized.filter((ev) => {
+      const lc = ev.computedStatus.lifecycleStatus;
+      if (normalizedStatus === 'upcoming') {
+        return lc === 'upcoming' || lc === 'starting_today';
+      }
+      return lc === (normalizedStatus as LifecycleStatus);
+    });
+  }
+
+  serialized.sort((a, b) => {
+    const aStart = new Date(a.startDateTime as string | Date).getTime();
+    const bStart = new Date(b.startDateTime as string | Date).getTime();
+    if (sort === 'date_desc') return bStart - aStart;
+    if (sort === 'priority') {
+      const prioDiff = Number(b.displayPriority ?? 0) - Number(a.displayPriority ?? 0);
+      return prioDiff !== 0 ? prioDiff : aStart - bStart;
+    }
+    return aStart - bStart;
+  });
+
+  const pageNum = Math.max(1, Number.parseInt(page, 10) || 1);
+  const limitNum = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 12));
+  const total = serialized.length;
+  const totalPages = Math.max(1, Math.ceil(total / limitNum));
+  const paged = serialized.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+
+  res.json({
+    success: true,
+    data: paged,
+    meta: {
+      page: pageNum,
+      limit: limitNum,
+      total,
+      totalPages,
+      serverTimeUtc: now.toISOString(),
+      timezone: APP_TIMEZONE,
+    },
+  });
+}
+
+export async function listOngoingEvents(req: Request, res: Response): Promise<void> {
+  req.query.status = 'ongoing';
+  req.query.limit = req.query.limit ?? '20';
+  await listEvents(req, res);
+}
+
+export async function listUpcomingEvents(req: Request, res: Response): Promise<void> {
+  req.query.status = 'upcoming';
+  req.query.sort = req.query.sort ?? 'date_asc';
+  await listEvents(req, res);
+}
+
+export async function listCompletedEvents(req: Request, res: Response): Promise<void> {
+  req.query.status = 'completed';
+  req.query.sort = req.query.sort ?? 'date_desc';
+  await listEvents(req, res);
+}
+
+export async function getEventBySlug(req: Request, res: Response): Promise<void> {
+  const slug = String(req.params.slug ?? '').toLowerCase();
+  const now = new Date();
+  const event = await IjtemaEvent.findOne({
+    slug,
+    ...basePublishedFilter(),
+  })
+    .populate('category', 'name slug translations')
+    .populate('state', 'name slug code type translations')
+    .populate('district', 'name slug translations')
+    .populate('city', 'name slug')
+    .populate('venue')
+    .lean();
+
+  if (!event) {
+    throw new AppError(404, 'Ijtema event not found', 'EVENT_NOT_FOUND');
+  }
+
+  const announcements = await Announcement.find({
+    event: event._id,
+    isPublished: true,
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+  })
+    .sort({ isUrgent: -1, publishedAt: -1 })
+    .lean();
+
+  res.json({
+    success: true,
+    data: {
+      ...serializeEvent(event, { publicOnly: true, now }),
+      announcements,
+    },
+    meta: {
+      serverTimeUtc: now.toISOString(),
+      timezone: APP_TIMEZONE,
+    },
+  });
+}
+
+export async function getEventSchedule(req: Request, res: Response): Promise<void> {
+  const event = await IjtemaEvent.findOne({
+    slug: String(req.params.slug ?? '').toLowerCase(),
+    ...basePublishedFilter(),
+  })
+    .select('title slug startDateTime endDateTime overrideStatus schedules')
+    .lean();
+
+  if (!event) {
+    throw new AppError(404, 'Ijtema event not found', 'EVENT_NOT_FOUND');
+  }
+
+  const serialized = serializeEvent(event, { publicOnly: true });
+  res.json({
+    success: true,
+    data: {
+      schedules: event.schedules ?? [],
+      computedStatus: serialized.computedStatus,
+    },
+  });
+}
+
+export async function getEventAnnouncements(req: Request, res: Response): Promise<void> {
+  const event = await IjtemaEvent.findOne({
+    slug: String(req.params.slug ?? '').toLowerCase(),
+    ...basePublishedFilter(),
+  })
+    .select('_id')
+    .lean();
+
+  if (!event) {
+    throw new AppError(404, 'Ijtema event not found', 'EVENT_NOT_FOUND');
+  }
+
+  const now = new Date();
+  const announcements = await Announcement.find({
+    event: event._id,
+    isPublished: true,
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+  })
+    .sort({ isUrgent: -1, publishedAt: -1 })
+    .lean();
+
+  res.json({ success: true, data: announcements });
+}
+
+export async function listStates(_req: Request, res: Response): Promise<void> {
+  const now = new Date();
+  const [states, publishedEvents] = await Promise.all([
+    State.find({ isActive: true }).sort({ name: 1 }).lean(),
+    IjtemaEvent.find(basePublishedFilter())
+      .select('state startDateTime endDateTime overrideStatus')
+      .lean(),
+  ]);
+
+  const counts = new Map<
+    string,
+    { upcomingCount: number; ongoingCount: number; completedCount: number }
+  >();
+
+  for (const ev of publishedEvents) {
+    const serialized = serializeEvent(ev, { publicOnly: true, now });
+    const stId = String(ev.state);
+    const entry = counts.get(stId) ?? {
+      upcomingCount: 0,
+      ongoingCount: 0,
+      completedCount: 0,
+    };
+    const lc = serialized.computedStatus.lifecycleStatus;
+    if (lc === 'ongoing') entry.ongoingCount += 1;
+    else if (lc === 'upcoming' || lc === 'starting_today') entry.upcomingCount += 1;
+    else if (lc === 'completed') entry.completedCount += 1;
+    counts.set(stId, entry);
+  }
+
+  res.json({
+    success: true,
+    data: states.map((s) => ({
+      ...s,
+      ...(counts.get(String(s._id)) ?? {
+        upcomingCount: 0,
+        ongoingCount: 0,
+        completedCount: 0,
+      }),
+    })),
+  });
+}
+
+export async function getStateBySlug(req: Request, res: Response): Promise<void> {
+  const state = await State.findOne({
+    slug: String(req.params.slug ?? '').toLowerCase(),
+    isActive: true,
+  }).lean();
+  if (!state) {
+    throw new AppError(404, 'State not found', 'NOT_FOUND');
+  }
+
+  const now = new Date();
+  const [districts, events] = await Promise.all([
+    District.find({ state: state._id, isActive: true }).sort({ name: 1 }).lean(),
+    IjtemaEvent.find({ state: state._id, ...basePublishedFilter() })
+      .populate('category', 'name slug translations')
+      .populate('state', 'name slug code translations')
+      .populate('district', 'name slug translations')
+      .sort({ startDateTime: 1 })
+      .lean(),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      state,
+      districts,
+      events: events.map((e) => serializeEvent(e, { publicOnly: true, now })),
+    },
+  });
+}
+
+export async function listStateDistricts(req: Request, res: Response): Promise<void> {
+  const stateId = await resolveStateId(String(req.params.slug ?? ''));
+  if (!stateId) {
+    throw new AppError(404, 'State not found', 'NOT_FOUND');
+  }
+
+  const now = new Date();
+  const [districts, events] = await Promise.all([
+    District.find({ state: stateId, isActive: true })
+      .populate('state', 'name slug code')
+      .sort({ name: 1 })
+      .lean(),
+    IjtemaEvent.find({ state: stateId, ...basePublishedFilter() })
+      .select('district startDateTime endDateTime overrideStatus')
+      .lean(),
+  ]);
+
+  const counts = new Map<string, { upcomingCount: number; ongoingCount: number }>();
+  for (const ev of events) {
+    const serialized = serializeEvent(ev, { publicOnly: true, now });
+    const dId = String(ev.district);
+    const entry = counts.get(dId) ?? { upcomingCount: 0, ongoingCount: 0 };
+    const lc = serialized.computedStatus.lifecycleStatus;
+    if (lc === 'ongoing') entry.ongoingCount += 1;
+    else if (lc === 'upcoming' || lc === 'starting_today') entry.upcomingCount += 1;
+    counts.set(dId, entry);
+  }
+
+  res.json({
+    success: true,
+    data: districts.map((d) => ({
+      ...d,
+      ...(counts.get(String(d._id)) ?? { upcomingCount: 0, ongoingCount: 0 }),
+    })),
+  });
+}
+
+export async function listAllDistricts(_req: Request, res: Response): Promise<void> {
+  const now = new Date();
+  const [districts, events] = await Promise.all([
+    District.find({ isActive: true })
+      .populate('state', 'name slug code')
+      .sort({ name: 1 })
+      .lean(),
+    IjtemaEvent.find(basePublishedFilter())
+      .select('district startDateTime endDateTime overrideStatus')
+      .lean(),
+  ]);
+
+  const counts = new Map<string, { upcomingCount: number; ongoingCount: number }>();
+  for (const ev of events) {
+    const serialized = serializeEvent(ev, { publicOnly: true, now });
+    const dId = String(ev.district);
+    const entry = counts.get(dId) ?? { upcomingCount: 0, ongoingCount: 0 };
+    const lc = serialized.computedStatus.lifecycleStatus;
+    if (lc === 'ongoing') entry.ongoingCount += 1;
+    else if (lc === 'upcoming' || lc === 'starting_today') entry.upcomingCount += 1;
+    counts.set(dId, entry);
+  }
+
+  res.json({
+    success: true,
+    data: districts.map((d) => ({
+      ...d,
+      ...(counts.get(String(d._id)) ?? { upcomingCount: 0, ongoingCount: 0 }),
+    })),
+  });
+}
+
+export async function getDistrictEvents(req: Request, res: Response): Promise<void> {
+  const district = await District.findOne({
+    slug: String(req.params.slug ?? '').toLowerCase(),
+    isActive: true,
+  })
+    .populate('state', 'name slug code translations')
+    .lean();
+
+  if (!district) {
+    throw new AppError(404, 'District not found', 'NOT_FOUND');
+  }
+
+  const now = new Date();
+  const events = await IjtemaEvent.find({
+    district: district._id,
+    ...basePublishedFilter(),
+  })
+    .populate('category', 'name slug translations')
+    .populate('state', 'name slug code translations')
+    .populate('district', 'name slug translations')
+    .sort({ startDateTime: 1 })
+    .lean();
+
+  res.json({
+    success: true,
+    data: {
+      district,
+      events: events.map((e) => serializeEvent(e, { publicOnly: true, now })),
+    },
+  });
+}
+
+export async function listCategories(_req: Request, res: Response): Promise<void> {
+  const categories = await EventCategory.find({ isActive: true }).sort({ name: 1 }).lean();
+  res.json({ success: true, data: categories });
+}
+
+export async function getCalendar(req: Request, res: Response): Promise<void> {
+  const nowIst = dayjs().tz(APP_TIMEZONE);
+  const year = Number(req.query.year ?? nowIst.year());
+  const month = Number(req.query.month ?? nowIst.month() + 1); // 1-12
+
+  const startOfMonth = dayjs
+    .tz(`${year}-${String(month).padStart(2, '0')}-01`, APP_TIMEZONE)
+    .startOf('month')
+    .toDate();
+  const endOfMonth = dayjs(startOfMonth).tz(APP_TIMEZONE).endOf('month').toDate();
+
+  const events = await IjtemaEvent.find({
+    ...basePublishedFilter(),
+    startDateTime: { $lte: endOfMonth },
+    endDateTime: { $gte: startOfMonth },
+  })
+    .populate('category', 'name slug translations')
+    .populate('state', 'name slug code translations')
+    .populate('district', 'name slug translations')
+    .sort({ startDateTime: 1 })
+    .lean();
+
+  res.json({
+    success: true,
+    data: {
+      year,
+      month,
+      events: events.map((e) => serializeEvent(e, { publicOnly: true })),
+    },
+  });
+}
+
+export async function listAnnouncements(req: Request, res: Response): Promise<void> {
+  const now = new Date();
+  const filter: Record<string, unknown> = {
+    isPublished: true,
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+  };
+  if (req.query.type) filter.type = req.query.type;
+  if (req.query.state) {
+    const stId = await resolveStateId(String(req.query.state));
+    if (stId) filter.state = stId;
+  }
+
+  const announcements = await Announcement.find(filter)
+    .populate('event', 'title slug')
+    .populate('state', 'name slug')
+    .sort({ isUrgent: -1, publishedAt: -1 })
+    .lean();
+
+  res.json({ success: true, data: announcements });
+}
+
+export async function getGallery(_req: Request, res: Response): Promise<void> {
+  const [mediaItems, events] = await Promise.all([
+    Media.find({ kind: { $in: ['image', 'poster'] } })
+      .populate('event', 'title slug')
+      .sort({ createdAt: -1 })
+      .lean(),
+    IjtemaEvent.find({
+      ...basePublishedFilter(),
+      'galleryImages.0': { $exists: true },
+    })
+      .select('title slug state district galleryImages')
+      .populate('state', 'name slug')
+      .populate('district', 'name slug')
+      .lean(),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      mediaItems,
+      eventGalleries: events,
+    },
+  });
+}
+
+export async function getPageBySlug(req: Request, res: Response): Promise<void> {
+  const page = await Page.findOne({
+    slug: String(req.params.slug ?? '').toLowerCase(),
+    isPublished: true,
+  }).lean();
+
+  if (!page) {
+    throw new AppError(404, 'Page not found', 'PAGE_NOT_FOUND');
+  }
+  res.json({ success: true, data: page });
+}
+
+export async function getMenuByLocation(req: Request, res: Response): Promise<void> {
+  const menu = await Menu.findOne({ location: req.params.location }).lean();
+  res.json({ success: true, data: menu ?? { location: req.params.location, items: [] } });
+}
+
+export async function listFaqs(_req: Request, res: Response): Promise<void> {
+  const faqs = await FAQ.find({ isPublished: true }).sort({ order: 1, createdAt: 1 }).lean();
+  res.json({ success: true, data: faqs });
+}
+
+export async function getPublicSettings(_req: Request, res: Response): Promise<void> {
+  const settings = await Setting.findOne({ key: 'global' }).lean();
+  res.json({ success: true, data: settings });
+}
+
+export async function submitContactEnquiry(req: Request, res: Response): Promise<void> {
+  const input = contactEnquirySchema.parse(req.body);
+  const enquiry = await ContactEnquiry.create({
+    name: input.name,
+    email: input.email,
+    phone: input.phone || undefined,
+    state: input.state || undefined,
+    subject: input.subject,
+    message: input.message,
+    event: input.eventId || null,
+  });
+
+  await createAdminNotification({
+    title: 'New Contact Enquiry',
+    message: `${input.name}: ${input.subject}`,
+    type: 'enquiry',
+    link: '/enquiries',
+  });
+
+  const settings = await Setting.findOne({ key: 'global' }).lean();
+  if (settings?.contactEmail) {
+    await sendMail({
+      to: settings.contactEmail,
+      subject: `[Ijtema India Enquiry] ${input.subject}`,
+      text: `From: ${input.name} (${input.email})\nPhone: ${input.phone || 'N/A'}\nState: ${input.state || 'N/A'}\n\n${input.message}`,
+    });
+  }
+
+  res.status(201).json({
+    success: true,
+    data: { _id: enquiry._id },
+    message: 'Your enquiry has been received. Our team will review it shortly.',
+  });
+}
+
+export async function getSitemapXml(_req: Request, res: Response): Promise<void> {
+  const baseUrl = env.publicSiteUrl.replace(/\/$/, '');
+  const [events, states, districts, pages] = await Promise.all([
+    IjtemaEvent.find(basePublishedFilter())
+      .populate('state', 'slug')
+      .populate('district', 'slug')
+      .select('slug state district updatedAt')
+      .lean(),
+    State.find({ isActive: true }).select('slug updatedAt').lean(),
+    District.find({ isActive: true }).select('slug updatedAt').lean(),
+    Page.find({ isPublished: true }).select('slug updatedAt').lean(),
+  ]);
+
+  const staticPaths = [
+    '/',
+    '/ijtema',
+    '/states',
+    '/districts',
+    '/calendar',
+    '/announcements',
+    '/gallery',
+    '/guidelines',
+    '/faqs',
+    '/contact',
+  ];
+
+  const urls: Array<{ loc: string; lastmod?: string }> = staticPaths.map((p) => ({
+    loc: `${baseUrl}${p}`,
+  }));
+
+  for (const st of states) {
+    urls.push({
+      loc: `${baseUrl}/states/${st.slug}`,
+      lastmod: (st as { updatedAt?: Date }).updatedAt?.toISOString(),
+    });
+  }
+
+  for (const dist of districts) {
+    urls.push({
+      loc: `${baseUrl}/districts/${dist.slug}`,
+      lastmod: (dist as { updatedAt?: Date }).updatedAt?.toISOString(),
+    });
+  }
+
+  for (const ev of events) {
+    const stSlug = (ev.state as unknown as { slug?: string })?.slug ?? 'india';
+    const dtSlug = (ev.district as unknown as { slug?: string })?.slug ?? 'district';
+    urls.push({
+      loc: `${baseUrl}/ijtema/${stSlug}/${dtSlug}/${ev.slug}`,
+      lastmod: (ev as { updatedAt?: Date }).updatedAt?.toISOString(),
+    });
+  }
+
+  for (const pg of pages) {
+    urls.push({
+      loc: `${baseUrl}/pages/${pg.slug}`,
+      lastmod: (pg as { updatedAt?: Date }).updatedAt?.toISOString(),
+    });
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map(
+      (u) =>
+        `  <url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`,
+    )
+    .join('\n')}\n</urlset>`;
+
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.send(xml);
+}
+
+export function getRobotsTxt(_req: Request, res: Response): void {
+  const baseUrl = env.publicSiteUrl.replace(/\/$/, '');
+  const txt = [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    `Sitemap: ${baseUrl}/sitemap.xml`,
+  ].join('\n');
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.send(txt);
+}

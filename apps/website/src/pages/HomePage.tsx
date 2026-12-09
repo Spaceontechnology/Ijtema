@@ -1,0 +1,494 @@
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowUpRight,
+  Bell,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  HelpCircle,
+  Map as MapIcon,
+  MapPin,
+  MinusCircle,
+  PlusCircle,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { publicApi } from '../services/api';
+import { AnnouncementBanner } from '../components/AnnouncementBanner';
+import { EventFilters, type FilterValues } from '../components/EventFilters';
+import { OngoingIjtemaCard } from '../components/OngoingIjtemaCard';
+import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
+import { UpcomingIjtemaCard } from '../components/UpcomingIjtemaCard';
+
+export function HomePage() {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<FilterValues>({
+    q: '',
+    state: '',
+    district: '',
+    status: 'all',
+  });
+
+  const homeQuery = useQuery({
+    queryKey: ['public-home'],
+    queryFn: () => publicApi.getHome(),
+    refetchInterval: 60_000,
+  });
+
+  const faqsQuery = useQuery({
+    queryKey: ['public-faqs'],
+    queryFn: () => publicApi.getFaqs(),
+    staleTime: 120_000,
+  });
+
+  const data = homeQuery.data?.data;
+  const states = data?.states ?? [];
+  const ongoingEvents = data?.ongoingEvents ?? [];
+  const upcomingEvents = data?.upcomingEvents ?? [];
+  const announcements = data?.announcements ?? [];
+  const faqs = faqsQuery.data?.data ?? [];
+  const sectionsMap = new Map((data?.sections ?? []).map((s) => [s.key, s]));
+
+  const isVisible = (key: string) => sectionsMap.get(key)?.isVisible ?? true;
+  const heroSection = sectionsMap.get('hero');
+  const activeFaqId = openFaqId ?? faqs[0]?._id ?? null;
+  const isEnglish = i18n.language === 'en';
+
+  const handleFilterSubmit = () => {
+    const qs = new URLSearchParams();
+    if (filters.q.trim()) qs.set('q', filters.q.trim());
+    if (filters.state) qs.set('state', filters.state);
+    if (filters.district) qs.set('district', filters.district);
+    if (filters.status && filters.status !== 'all') qs.set('status', filters.status);
+    navigate(qs.toString() ? `/ijtema?${qs.toString()}` : '/ijtema');
+  };
+
+  const handleClear = () => {
+    setFilters({ q: '', state: '', district: '', status: 'all' });
+  };
+
+  const prioritizedStates = [...states].sort((a, b) => {
+    const aScore = (a.ongoingCount ?? 0) * 10 + (a.upcomingCount ?? 0);
+    const bScore = (b.ongoingCount ?? 0) * 10 + (b.upcomingCount ?? 0);
+    if (bScore !== aScore) return bScore - aScore;
+    return a.name.localeCompare(b.name);
+  });
+
+  const activeStates = prioritizedStates.filter(
+    (s) => (s.ongoingCount ?? 0) + (s.upcomingCount ?? 0) > 0,
+  );
+
+  const quickAccessLinks = [
+    {
+      to: '/calendar',
+      title: t('quick.calendarTitle'),
+      desc: t('quick.calendarDesc'),
+      Icon: Calendar,
+    },
+    {
+      to: '/states',
+      title: t('quick.statesTitle'),
+      desc: t('quick.statesDesc'),
+      Icon: MapIcon,
+    },
+    {
+      to: '/districts',
+      title: t('quick.districtsTitle'),
+      desc: t('quick.districtsDesc'),
+      Icon: MapPin,
+    },
+    {
+      to: '/announcements',
+      title: t('quick.announcementsTitle'),
+      desc: t('quick.announcementsDesc'),
+      Icon: Bell,
+    },
+    {
+      to: '/guidelines',
+      title: t('quick.guidelinesTitle'),
+      desc: t('quick.guidelinesDesc'),
+      Icon: BookOpen,
+    },
+    {
+      to: '/contact',
+      title: t('quick.contactTitle'),
+      desc: t('quick.contactDesc'),
+      Icon: HelpCircle,
+    },
+  ];
+
+  return (
+    <div>
+      {/* Atmospheric Architectural Hero + Contained Search Card */}
+      {isVisible('hero') ? (
+        <section className="relative flex flex-col justify-between overflow-hidden bg-[#041F17] pb-6 pt-20 text-white sm:min-h-[720px] sm:pb-12 sm:pt-36 lg:min-h-[820px] lg:pt-44">
+          <picture className="pointer-events-none absolute inset-0 h-full w-full">
+            <source srcSet="/images/hero-calligraphy.webp" type="image/webp" />
+            <img
+              src="/images/hero-calligraphy.jpg"
+              alt=""
+              width={1344}
+              height={756}
+              fetchPriority="high"
+              decoding="async"
+              className="h-full w-full object-cover object-center"
+            />
+          </picture>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#041F17]/75 via-[#041F17]/35 to-[#041F17]/90"
+          />
+
+          <div className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-between px-4 sm:px-6">
+            <div className="mx-auto max-w-3xl text-center">
+              {ongoingEvents.length > 0 && (
+                <div className="mb-5">
+                  <Link
+                    to={`/events/${ongoingEvents[0].slug}`}
+                    className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-white/25 bg-[#041F17]/90 px-4 py-1.5 text-sm font-bold text-white hover:border-[#D8B979]"
+                  >
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2 py-0.5 text-xs font-bold text-[#B91C1C]">
+                      <span className="h-2 w-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
+                      <span>{t('cards.liveNow')}</span>
+                    </span>
+                    <span className="truncate">{ongoingEvents[0].title}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#D8B979]" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+
+              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
+                {isEnglish ? (
+                  heroSection?.title && heroSection.title !== 'Find Ijtema Across India' ? (
+                    heroSection.title
+                  ) : (
+                    <>
+                      Find Ijtema <span className="text-[#D8B979]">Across India</span>
+                    </>
+                  )
+                ) : (
+                  t('hero.title')
+                )}
+              </h1>
+
+              <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-[#E8F5EC] sm:text-lg">
+                {isEnglish && heroSection?.subtitle ? heroSection.subtitle : t('hero.description')}
+              </p>
+
+              <div className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-6 sm:flex sm:flex-row sm:items-center sm:justify-center sm:gap-3">
+                <Link
+                  to="/ijtema"
+                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-xl bg-[#D8B979] px-5 text-base font-bold text-[#052E23] transition-colors hover:bg-[#C9A96E] sm:w-auto"
+                >
+                  <span>{t('hero.primaryCta')}</span>
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#052E23] text-white">
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </Link>
+                <Link
+                  to="/calendar"
+                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/30 bg-[#041F17]/80 px-5 text-base font-semibold text-white transition-colors hover:border-white hover:bg-[#052E23] sm:w-auto"
+                >
+                  <Calendar className="h-5 w-5 shrink-0 text-[#D8B979]" aria-hidden="true" />
+                  <span>{t('hero.calendarCta')}</span>
+                </Link>
+              </div>
+            </div>
+
+            {isVisible('search_filters') && (
+              <div className="mx-auto mt-6 w-full max-w-[1160px] rounded-2xl border border-white/15 bg-white p-4 text-left text-[#111827] shadow-lg sm:mt-14 sm:p-7 lg:mt-16">
+                <h2 className="mb-4 text-lg font-bold text-[#111827]">
+                  {t('filters.panelTitle')}
+                </h2>
+
+                <EventFilters
+                  variant="hero"
+                  values={filters}
+                  states={states}
+                  onChange={setFilters}
+                  onSubmit={handleFilterSubmit}
+                  onClear={handleClear}
+                />
+
+                {activeStates.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-4">
+                    <span className="text-sm font-bold text-[#334155]">
+                      {t('filters.quickStatesLabel')}
+                    </span>
+                    {activeStates.slice(0, 6).map((st) => {
+                      const totalActive = (st.ongoingCount ?? 0) + (st.upcomingCount ?? 0);
+                      return (
+                        <Link
+                          key={st._id}
+                          to={`/states/${st.slug}`}
+                          className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-3.5 text-sm font-semibold text-[#111827] hover:border-[#064E3B] hover:bg-[#E8F5EC] hover:text-[#064E3B]"
+                        >
+                          <span>{st.name}</span>
+                          <span className="rounded-md bg-[#E8F5EC] px-2 py-0.5 text-xs font-bold text-[#064E3B]">
+                            {totalActive}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      ) : (
+        <div className="h-[68px]" aria-hidden="true" />
+      )}
+
+      <div className="mx-auto max-w-[1280px] space-y-7 px-4 py-6 sm:space-y-10 sm:px-6 sm:py-10">
+        {homeQuery.isLoading && <LoadingState />}
+        {homeQuery.isError && (
+          <ErrorState
+            message={(homeQuery.error as Error)?.message}
+            onRetry={() => void homeQuery.refetch()}
+          />
+        )}
+
+        {data && (
+          <>
+            {/* Important Announcements */}
+            {isVisible('announcements') && announcements.length > 0 && (
+              <AnnouncementBanner compact announcements={announcements} />
+            )}
+
+            {/* Ongoing Gatherings */}
+            {isVisible('ongoing') && ongoingEvents.length > 0 && (
+              <section aria-labelledby="home-ongoing-heading" className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2
+                      id="home-ongoing-heading"
+                      className="text-2xl font-bold text-[#111827]"
+                    >
+                      {isEnglish && sectionsMap.get('ongoing')?.title
+                        ? sectionsMap.get('ongoing')?.title
+                        : t('sections.ongoing')}
+                    </h2>
+                    <p className="mt-1 text-base text-[#334155]">
+                      {t('sections.ongoingDesc')}
+                    </p>
+                  </div>
+                  <Link
+                    to="/ijtema?status=ongoing"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B]"
+                  >
+                    <span>{t('sections.viewAllOngoing')}</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+
+                <div
+                  className={
+                    ongoingEvents.length === 1
+                      ? 'grid grid-cols-1'
+                      : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
+                  }
+                >
+                  {ongoingEvents.map((ev) => (
+                    <OngoingIjtemaCard
+                      key={ev._id}
+                      event={ev}
+                      layout={ongoingEvents.length === 1 ? 'spotlight' : 'vertical'}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Upcoming Gatherings */}
+            {isVisible('upcoming') && (
+              <section aria-labelledby="home-upcoming-heading" className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2
+                      id="home-upcoming-heading"
+                      className="text-2xl font-bold text-[#111827]"
+                    >
+                      {isEnglish && sectionsMap.get('upcoming')?.title
+                        ? sectionsMap.get('upcoming')?.title
+                        : t('sections.upcoming')}
+                    </h2>
+                    <p className="mt-1 text-base text-[#334155]">
+                      {t('sections.upcomingDesc')}
+                    </p>
+                  </div>
+                  <Link
+                    to="/ijtema?status=upcoming"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B]"
+                  >
+                    <span>{t('sections.viewAllUpcoming')}</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+
+                {upcomingEvents.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {upcomingEvents.slice(0, 3).map((ev, idx) => (
+                      <UpcomingIjtemaCard
+                        key={ev._id}
+                        event={ev}
+                        highlighted={idx === 1}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title={t('sections.noUpcoming')}
+                    description={t('sections.noOngoing')}
+                    actionLabel={t('hero.primaryCta')}
+                    onAction={() => navigate('/ijtema?status=completed')}
+                  />
+                )}
+              </section>
+            )}
+
+            {/* Quick Access Directory Cards */}
+            {isVisible('quick_access') && (
+              <section aria-labelledby="home-quick-heading" className="space-y-4">
+                <h2 id="home-quick-heading" className="text-2xl font-bold text-[#111827]">
+                  {t('sections.quickAccess')}
+                </h2>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {quickAccessLinks.map(({ to, title, desc, Icon }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      className="flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 hover:border-[#064E3B]"
+                    >
+                      <span className="flex min-w-0 items-center gap-3.5">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E8F5EC] text-[#064E3B]">
+                          <Icon className="h-6 w-6" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-base font-bold text-[#111827]">
+                            {title}
+                          </span>
+                          <span className="block truncate text-sm text-[#475569]">
+                            {desc}
+                          </span>
+                        </span>
+                      </span>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-[#475569]" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Split Photo + Accordion FAQ Section (Equal Height & Width Columns) */}
+            {faqs.length > 0 && (
+              <section
+                aria-labelledby="home-faq-heading"
+                className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-stretch lg:gap-8"
+              >
+                <div className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden lg:aspect-auto lg:min-h-[240px] lg:flex-1">
+                    <img
+                      src="/images/faq-arch.webp"
+                      alt=""
+                      width={600}
+                      height={800}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover lg:absolute lg:inset-0"
+                    />
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-[#052E23] p-4 text-white sm:p-5">
+                    <span className="text-sm font-medium text-[#E8F5EC]">
+                      {t('common.istNote')}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        to="/faqs"
+                        className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl bg-[#D8B979] px-4 text-sm font-bold text-[#052E23] hover:bg-[#C9A96E]"
+                      >
+                        {t('sections.allFaqs')}
+                      </Link>
+                      <Link
+                        to="/contact"
+                        className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl border border-white/25 bg-[#064E3B] px-4 text-sm font-semibold text-white hover:border-white"
+                      >
+                        {t('sections.askQuestion')}
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col">
+                  <h2
+                    id="home-faq-heading"
+                    className="text-3xl tracking-tight text-[#111827] sm:text-4xl"
+                  >
+                    {isEnglish ? (
+                      <>
+                        <span className="font-medium text-[#475569]">Frequently </span>
+                        <span className="font-bold text-[#111827]">Asked Questions</span>
+                      </>
+                    ) : (
+                      <span className="font-bold text-[#111827]">{t('sections.faqTitle')}</span>
+                    )}
+                  </h2>
+                  <p className="mt-2.5 max-w-xl text-base leading-relaxed text-[#475569]">
+                    {t('sections.faqDesc')}
+                  </p>
+
+                  <div className="mt-6 space-y-3">
+                    {faqs.slice(0, 5).map((faq) => {
+                      const isOpen = activeFaqId === faq._id;
+                      return (
+                        <div
+                          key={faq._id}
+                          className={`rounded-2xl border transition-colors ${
+                            isOpen
+                              ? 'border-[#052E23] bg-[#052E23] text-white'
+                              : 'border-[#E2E8F0] bg-white hover:border-[#064E3B]/45'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            onClick={() => setOpenFaqId(isOpen ? null : faq._id)}
+                            className={`flex min-h-[58px] w-full items-center gap-3.5 p-5 text-left text-base font-bold ${
+                              isOpen ? 'text-[#D8B979]' : 'text-[#111827]'
+                            }`}
+                          >
+                            {isOpen ? (
+                              <MinusCircle
+                                className="h-5 w-5 shrink-0 text-[#D8B979]"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <PlusCircle
+                                className="h-5 w-5 shrink-0 text-[#475569]"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>{faq.question}</span>
+                          </button>
+                          {isOpen && (
+                            <div className="pb-5 pe-5 ps-[54px] text-sm leading-relaxed text-[#E8F5EC] sm:text-base">
+                              {faq.answer}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
