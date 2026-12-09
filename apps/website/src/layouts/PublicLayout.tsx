@@ -438,20 +438,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             {/* Brand Column + Info + Social / Quick Action Circles */}
             <div className="space-y-4 md:col-span-5">
-              <Link to="/" className="inline-flex min-h-[44px] items-center gap-3">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D8B979] text-[#052E23]">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M12 3C8.5 6.3 6 9.8 6 14.5V20h12v-5.5C18 9.8 15.5 6.3 12 3Z"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-                <span className="text-xl font-bold tracking-tight text-white">
-                  {settings?.siteName || t('brandName')}
-                </span>
+              <Link to="/" className="inline-flex min-h-[44px] items-center">
+                <IjtemaLogo inverted />
               </Link>
 
               <p className="max-w-sm text-sm leading-relaxed text-[#E8F5EC]/85">

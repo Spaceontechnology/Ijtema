@@ -183,14 +183,26 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const renderNavContent = (isCollapsed: boolean) => (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-3.5">
-        <Link to="/" className="flex items-center gap-2.5 overflow-hidden">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-sm font-bold text-white">
-            II
-          </span>
-          {!isCollapsed && (
-            <span className="truncate text-sm font-bold text-[#064E3B]">
-              Ijtema India Admin
-            </span>
+        <Link to="/" className="flex items-center gap-2 overflow-hidden">
+          {isCollapsed ? (
+            <img
+              src="/images/logo-mark.png"
+              alt="Ijtema India Admin"
+              width={192}
+              height={192}
+              className="h-9 w-9 shrink-0 object-contain"
+            />
+          ) : (
+            <picture className="flex items-center">
+              <source srcSet="/images/logo-light.webp" type="image/webp" />
+              <img
+                src="/images/logo-light.png"
+                alt="Ijtema India Admin"
+                width={1020}
+                height={379}
+                className="h-9 w-auto object-contain"
+              />
+            </picture>
           )}
         </Link>
         <button

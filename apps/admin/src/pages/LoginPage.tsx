@@ -66,9 +66,16 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#F8FAF9] p-4">
       <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-8">
         <div className="mb-6">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#064E3B] text-sm font-bold text-white">
-            II
-          </span>
+          <picture className="inline-block">
+            <source srcSet="/images/logo-light.webp" type="image/webp" />
+            <img
+              src="/images/logo-light.png"
+              alt="Ijtema India"
+              width={1020}
+              height={379}
+              className="h-11 w-auto object-contain"
+            />
+          </picture>
           <h1 className="mt-4 text-2xl font-bold text-[#111827]">
             {mode === 'login'
               ? 'Ijtema India Admin Sign In'
