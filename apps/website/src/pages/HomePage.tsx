@@ -124,7 +124,7 @@ export function HomePage() {
     <div>
       {/* Atmospheric Architectural Hero + Contained Search Card */}
       {isVisible('hero') ? (
-        <section className="relative flex flex-col justify-between overflow-hidden bg-[#E5EAEF] pb-6 pt-20 text-[#111827] sm:min-h-[720px] sm:pb-12 sm:pt-36 lg:min-h-[820px] lg:pt-44">
+        <section className="relative flex flex-col justify-between overflow-hidden bg-[#E5EAEF] pb-4 pt-[74px] text-[#111827] sm:min-h-[720px] sm:pb-12 sm:pt-36 lg:min-h-[820px] lg:pt-44">
           <picture className="pointer-events-none absolute inset-0 h-full w-full">
             <source
               media="(min-width: 768px)"
@@ -145,18 +145,22 @@ export function HomePage() {
           </picture>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F8FAF9]/55 via-transparent to-[#041F17]/25"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F8FAF9]/55 via-transparent to-transparent md:to-[#041F17]/25"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#F8FAF9] via-[#F8FAF9]/85 to-transparent md:hidden"
           />
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-between px-4 sm:px-6">
             <div className="mx-auto max-w-3xl text-center">
               {ongoingEvents.length > 0 && (
-                <div className="mb-5">
+                <div className="mb-2.5 sm:mb-5">
                   <Link
                     to={`/events/${ongoingEvents[0].slug}`}
-                    className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#CBD5E1] bg-white/95 px-4 py-1.5 text-sm font-bold text-[#111827] shadow-sm hover:border-[#064E3B]"
+                    className="inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white/95 px-3 py-1 text-xs font-bold text-[#111827] shadow-sm hover:border-[#064E3B] sm:min-h-[44px] sm:gap-2.5 sm:px-4 sm:py-1.5 sm:text-sm"
                   >
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2 py-0.5 text-xs font-bold text-[#B91C1C]">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-bold text-[#B91C1C] sm:text-xs">
                       <span className="h-2 w-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
                       <span>{t('cards.liveNow')}</span>
                     </span>
@@ -166,7 +170,7 @@ export function HomePage() {
                 </div>
               )}
 
-              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.25rem]">
+              <h1 className="text-2xl font-bold leading-[1.15] tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.25rem]">
                 {isEnglish ? (
                   heroSection?.title && heroSection.title !== 'Find Ijtema Across India' ? (
                     heroSection.title
@@ -180,33 +184,33 @@ export function HomePage() {
                 )}
               </h1>
 
-              <p className="mx-auto mt-4 max-w-2xl text-base font-medium leading-relaxed text-[#1E293B] sm:text-lg">
+              <p className="mx-auto mt-2 max-w-2xl text-sm font-medium leading-snug text-[#1E293B] sm:mt-4 sm:text-lg sm:leading-relaxed">
                 {isEnglish && heroSection?.subtitle ? heroSection.subtitle : t('hero.description')}
               </p>
 
-              <div className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-6 sm:flex sm:flex-row sm:items-center sm:justify-center sm:gap-3">
+              <div className="mt-3.5 grid grid-cols-2 gap-2 sm:mt-6 sm:flex sm:flex-row sm:items-center sm:justify-center sm:gap-3">
                 <Link
                   to="/ijtema"
-                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-xl bg-[#064E3B] px-5 text-base font-bold text-white shadow-sm transition-colors hover:bg-[#047857] sm:w-auto"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#064E3B] px-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#047857] sm:min-h-[52px] sm:w-auto sm:gap-3 sm:px-5 sm:text-base"
                 >
-                  <span>{t('hero.primaryCta')}</span>
-                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D8B979] text-[#052E23]">
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  <span className="truncate">{t('hero.primaryCta')}</span>
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D8B979] text-[#052E23] sm:h-8 sm:w-8">
+                    <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                   </span>
                 </Link>
                 <Link
                   to="/calendar"
-                  className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#064E3B]/30 bg-white/90 px-5 text-base font-semibold text-[#064E3B] shadow-sm transition-colors hover:border-[#064E3B] hover:bg-white sm:w-auto"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#064E3B]/30 bg-white/90 px-3 text-sm font-semibold text-[#064E3B] shadow-sm transition-colors hover:border-[#064E3B] hover:bg-white sm:min-h-[52px] sm:w-auto sm:gap-2 sm:px-5 sm:text-base"
                 >
-                  <Calendar className="h-5 w-5 shrink-0 text-[#064E3B]" aria-hidden="true" />
-                  <span>{t('hero.calendarCta')}</span>
+                  <Calendar className="h-4 w-4 shrink-0 text-[#064E3B] sm:h-5 sm:w-5" aria-hidden="true" />
+                  <span className="truncate">{t('hero.calendarCta')}</span>
                 </Link>
               </div>
             </div>
 
             {isVisible('search_filters') && (
-              <div className="mx-auto mt-6 w-full max-w-[1160px] rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left text-[#111827] shadow-lg sm:mt-14 sm:p-7 lg:mt-16">
-                <h2 className="mb-4 text-lg font-bold text-[#111827]">
+              <div className="mx-auto mt-4 w-full max-w-[1160px] rounded-2xl border border-[#E2E8F0] bg-white p-3.5 text-left text-[#111827] shadow-[0_10px_30px_-8px_rgba(6,78,59,0.12)] sm:mt-14 sm:p-7 lg:mt-16">
+                <h2 className="mb-2.5 text-base font-bold text-[#111827] sm:mb-4 sm:text-lg">
                   {t('filters.panelTitle')}
                 </h2>
 
@@ -220,7 +224,7 @@ export function HomePage() {
                 />
 
                 {activeStates.length > 0 && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-4">
+                  <div className="mt-4 hidden flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-4 sm:flex">
                     <span className="text-sm font-bold text-[#334155]">
                       {t('filters.quickStatesLabel')}
                     </span>
@@ -398,15 +402,18 @@ export function HomePage() {
               >
                 <div className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
                   <div className="relative aspect-[16/10] w-full overflow-hidden lg:aspect-auto lg:min-h-[240px] lg:flex-1">
-                    <img
-                      src="/images/faq-arch.webp"
-                      alt=""
-                      width={600}
-                      height={800}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover lg:absolute lg:inset-0"
-                    />
+                    <picture className="block h-full w-full">
+                      <source srcSet="/images/faq-ijtema.webp" type="image/webp" />
+                      <img
+                        src="/images/faq-ijtema.jpg"
+                        alt=""
+                        width={1024}
+                        height={682}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover object-[85%_center] lg:absolute lg:inset-0"
+                      />
+                    </picture>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-[#052E23] p-4 text-white sm:p-5">
                     <span className="text-sm font-medium text-[#E8F5EC]">

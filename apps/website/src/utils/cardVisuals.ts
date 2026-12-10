@@ -1,12 +1,10 @@
 import type { IjtemaEventDTO } from '@ijtema/shared';
 
-const ARCHITECTURAL_FALLBACKS = [
-  '/images/card-dome.webp',
-  '/images/card-courtyard.webp',
-  '/images/hero-ijtema.webp',
-] as const;
+const DEFAULT_CARD_IMAGE = '/images/card-ijtema.webp';
 
-export function getEventCardImage(event: Pick<IjtemaEventDTO, 'slug' | 'posterUrl' | 'galleryImages'>): {
+export function getEventCardImage(
+  event: Pick<IjtemaEventDTO, 'slug' | 'posterUrl' | 'galleryImages'>,
+): {
   src: string;
   isUploaded: boolean;
 } {
@@ -17,12 +15,8 @@ export function getEventCardImage(event: Pick<IjtemaEventDTO, 'slug' | 'posterUr
   if (galleryFirst) {
     return { src: galleryFirst, isUploaded: true };
   }
-  let hash = 0;
-  for (let i = 0; i < event.slug.length; i += 1) {
-    hash = (hash * 31 + event.slug.charCodeAt(i)) >>> 0;
-  }
   return {
-    src: ARCHITECTURAL_FALLBACKS[hash % ARCHITECTURAL_FALLBACKS.length],
+    src: DEFAULT_CARD_IMAGE,
     isUploaded: false,
   };
 }

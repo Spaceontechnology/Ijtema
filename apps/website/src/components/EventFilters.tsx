@@ -49,19 +49,19 @@ export function EventFilters({
           onSubmit();
         }}
         aria-label="Find Ijtema search bar"
-        className="space-y-3"
+        className="space-y-2.5 sm:space-y-3"
       >
-        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.95fr)_auto]">
-          <div className="sm:col-span-2 lg:col-span-1">
+        <div className="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.95fr)_auto]">
+          <div className="col-span-2 lg:col-span-1">
             <label
               htmlFor="hero-filter-search"
-              className="mb-1.5 block text-sm font-bold text-[#111827]"
+              className="sr-only sm:not-sr-only sm:mb-1.5 sm:block sm:text-sm sm:font-bold sm:text-[#111827]"
             >
               {t('filters.searchLabel')}
             </label>
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#064E3B]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#064E3B] sm:left-3.5 sm:h-5 sm:w-5"
                 aria-hidden="true"
               />
               <input
@@ -70,21 +70,21 @@ export function EventFilters({
                 value={values.q}
                 onChange={(e) => onChange({ ...values, q: e.target.value })}
                 placeholder={t('filters.searchPlaceholder')}
-                className="min-h-[50px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-11 pr-3 text-base text-[#111827] placeholder:text-[#475569] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-10 pr-3 text-sm text-[#111827] placeholder:text-[#475569] focus:border-[#064E3B] focus:bg-white focus:outline-none sm:min-h-[50px] sm:pl-11 sm:text-base"
               />
             </div>
           </div>
 
-          <div>
+          <div className="col-span-1">
             <label
               htmlFor="hero-filter-state"
-              className="mb-1.5 block text-sm font-bold text-[#111827]"
+              className="sr-only sm:not-sr-only sm:mb-1.5 sm:block sm:text-sm sm:font-bold sm:text-[#111827]"
             >
               {t('filters.stateLabel')}
             </label>
             <div className="relative">
               <MapPin
-                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#064E3B]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#064E3B] sm:left-3.5 sm:h-5 sm:w-5"
                 aria-hidden="true"
               />
               <select
@@ -93,7 +93,7 @@ export function EventFilters({
                 onChange={(e) =>
                   onChange({ ...values, state: e.target.value, district: '' })
                 }
-                className="min-h-[50px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-11 pr-7 text-base text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-9 pr-2 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none sm:min-h-[50px] sm:pl-11 sm:pr-7 sm:text-base"
               >
                 <option value="">{t('filters.allStates')}</option>
                 {states.map((st) => (
@@ -105,16 +105,16 @@ export function EventFilters({
             </div>
           </div>
 
-          <div className={values.state ? 'block' : 'hidden sm:block'}>
+          <div className={values.state ? 'col-span-1 block' : 'hidden sm:block'}>
             <label
               htmlFor="hero-filter-district"
-              className="mb-1.5 block text-sm font-bold text-[#111827]"
+              className="sr-only sm:not-sr-only sm:mb-1.5 sm:block sm:text-sm sm:font-bold sm:text-[#111827]"
             >
               {t('filters.districtLabel')}
             </label>
             <div className="relative">
               <Compass
-                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#064E3B]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#064E3B] sm:left-3.5 sm:h-5 sm:w-5"
                 aria-hidden="true"
               />
               <select
@@ -122,7 +122,7 @@ export function EventFilters({
                 value={values.district}
                 disabled={!values.state || districtsQuery.isLoading}
                 onChange={(e) => onChange({ ...values, district: e.target.value })}
-                className="min-h-[50px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-11 pr-7 text-base text-[#111827] disabled:bg-slate-100 disabled:text-[#475569] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-9 pr-2 text-sm text-[#111827] disabled:bg-slate-100 disabled:text-[#475569] focus:border-[#064E3B] focus:bg-white focus:outline-none sm:min-h-[50px] sm:pl-11 sm:pr-7 sm:text-base"
               >
                 <option value="">
                   {values.state ? t('filters.allDistricts') : t('filters.selectStateFirst')}
@@ -136,23 +136,23 @@ export function EventFilters({
             </div>
           </div>
 
-          <div>
+          <div className={values.state ? 'col-span-2 sm:col-span-1' : 'col-span-1'}>
             <label
               htmlFor="hero-filter-status"
-              className="mb-1.5 block text-sm font-bold text-[#111827]"
+              className="sr-only sm:not-sr-only sm:mb-1.5 sm:block sm:text-sm sm:font-bold sm:text-[#111827]"
             >
               {t('filters.statusLabel')}
             </label>
             <div className="relative">
               <Calendar
-                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#064E3B]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#064E3B] sm:left-3.5 sm:h-5 sm:w-5"
                 aria-hidden="true"
               />
               <select
                 id="hero-filter-status"
                 value={values.status}
                 onChange={(e) => onChange({ ...values, status: e.target.value })}
-                className="min-h-[50px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-11 pr-7 text-base text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] pl-9 pr-2 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none sm:min-h-[50px] sm:pl-11 sm:pr-7 sm:text-base"
               >
                 <option value="all">{t('filters.allStatuses')}</option>
                 <option value="ongoing">{t('status.ongoing')}</option>
@@ -162,10 +162,10 @@ export function EventFilters({
             </div>
           </div>
 
-          <div className="sm:col-span-2 lg:col-span-1">
+          <div className="col-span-2 lg:col-span-1">
             <button
               type="submit"
-              className="inline-flex min-h-[50px] w-full shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-[#D8B979] px-5 text-base font-bold text-[#052E23] transition-colors hover:bg-[#C9A96E] lg:w-auto"
+              className="inline-flex min-h-[46px] w-full shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-[#D8B979] px-5 text-sm font-bold text-[#052E23] transition-colors hover:bg-[#C9A96E] sm:min-h-[50px] sm:text-base lg:w-auto"
             >
               <span>{t('filters.searchBtn')}</span>
               <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#052E23] text-white">
