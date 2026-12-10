@@ -81,12 +81,12 @@ export function CalendarPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-1">
+        <div className="w-full sm:w-auto">
+          <div className="grid w-full grid-cols-2 rounded-xl border border-[#E2E8F0] bg-white p-1 sm:inline-flex sm:w-auto">
             <button
               type="button"
               onClick={() => setViewMode('month')}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold sm:px-3.5 sm:text-sm sm:whitespace-nowrap ${
                 viewMode === 'month' ? 'bg-[#064E3B] text-white' : 'text-[#334155]'
               }`}
             >
@@ -96,7 +96,7 @@ export function CalendarPage() {
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold sm:px-3.5 sm:text-sm sm:whitespace-nowrap ${
                 viewMode === 'list' ? 'bg-[#064E3B] text-white' : 'text-[#334155]'
               }`}
             >
@@ -136,7 +136,11 @@ export function CalendarPage() {
       {!calendarQuery.isLoading && !calendarQuery.isError && (
         <>
           {viewMode === 'month' ? (
-            <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-[#475569] md:hidden">
+                Swipe horizontally to view all days, or switch to Accessible List above.
+              </p>
+              <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
               <div className="min-w-[640px]">
                 <div className="grid grid-cols-7 border-b border-[#E2E8F0] pb-2 text-center text-xs font-bold text-[#475569]">
                   {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
@@ -177,6 +181,7 @@ export function CalendarPage() {
                 </div>
               </div>
             </div>
+            </div>
           ) : null}
 
           {/* Accessible List View (always shown in List mode, and helpful summary below Month mode on mobile) */}
@@ -195,25 +200,25 @@ export function CalendarPage() {
                   {events.map((ev) => (
                     <div
                       key={ev._id}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4"
+                      className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <EventStatus
                           status={ev.computedStatus.lifecycleStatus}
                           isSampleData={ev.isSampleData}
                         />
-                        <h4 className="text-base font-bold text-[#111827]">
+                        <h4 className="break-words text-base font-bold text-[#111827]">
                           <Link to={buildEventPath(ev)} className="hover:text-[#064E3B] hover:underline">
                             {ev.title}
                           </Link>
                         </h4>
-                        <p className="text-sm text-[#475569]">
+                        <p className="break-words text-sm text-[#475569]">
                           {ev.computedStatus.istDateRangeLabel} · {ev.venueName}
                         </p>
                       </div>
                       <Link
                         to={buildEventPath(ev)}
-                        className="inline-flex min-h-[44px] items-center rounded-xl bg-[#064E3B] px-4 text-sm font-semibold text-white hover:bg-[#047857]"
+                        className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-xl bg-[#064E3B] px-4 text-sm font-semibold text-white hover:bg-[#047857] sm:w-auto"
                       >
                         View Details
                       </Link>

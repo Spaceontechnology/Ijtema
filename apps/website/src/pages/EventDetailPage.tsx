@@ -212,8 +212,8 @@ function EventDetailLoaded({
           <span className="text-xs font-semibold text-[#064E3B]">{categoryName}</span>
         </div>
 
-        <h1 className="mt-3 text-2xl font-bold text-[#111827] sm:text-3xl">{event.title}</h1>
-        <p className="mt-1.5 text-sm text-[#475569] sm:text-base">{event.summary}</p>
+        <h1 className="mt-3 break-words text-2xl font-bold text-[#111827] sm:text-3xl">{event.title}</h1>
+        <p className="mt-1.5 break-words text-sm text-[#475569] sm:text-base">{event.summary}</p>
 
         <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl bg-[#F8FAF9] p-4 sm:grid-cols-3">
           <div>
@@ -268,11 +268,11 @@ function EventDetailLoaded({
             <Navigation className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Get Directions</span>
           </a>
-          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+          <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap">
             <button
               type="button"
               onClick={() => downloadIcsFile(event)}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:px-4"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:whitespace-nowrap sm:px-4"
             >
               <CalendarPlus className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span>Add to Calendar</span>
@@ -280,7 +280,7 @@ function EventDetailLoaded({
             <button
               type="button"
               onClick={() => void onShare()}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:px-4"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:whitespace-nowrap sm:px-4"
             >
               <Share2 className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span>{shareFeedback || 'Share'}</span>
@@ -289,7 +289,7 @@ function EventDetailLoaded({
               type="button"
               onClick={() => window.print()}
               aria-label="Print event details"
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:px-4"
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:whitespace-nowrap sm:px-4"
             >
               <Printer className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span>Print</span>
@@ -299,7 +299,7 @@ function EventDetailLoaded({
               onClick={onToggleQr}
               aria-expanded={showQr}
               aria-label="Toggle QR code"
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:px-4"
+              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-semibold text-[#111827] hover:border-[#064E3B] sm:whitespace-nowrap sm:px-4"
             >
               <QrCode className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span>QR</span>
@@ -556,11 +556,11 @@ function EventDetailLoaded({
                   rel="noopener noreferrer"
                   className="flex min-h-[56px] items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 hover:border-[#064E3B]"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-[#111827]">{doc.title}</p>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-[#111827]">{doc.title}</p>
                     <p className="text-xs uppercase text-[#475569]">{doc.docType.replace('_', ' ')}</p>
                   </div>
-                  <Download className="h-5 w-5 text-[#064E3B]" aria-hidden="true" />
+                  <Download className="h-5 w-5 shrink-0 text-[#064E3B]" aria-hidden="true" />
                 </a>
               ))}
             </div>

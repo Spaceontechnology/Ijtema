@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckCircle2, MinusCircle, PlusCircle, Send } from 'lucide-react';
+import { CheckCircle2, MinusCircle, Phone, PlusCircle, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -66,7 +66,7 @@ export function CmsPageView({ forcedSlug }: { forcedSlug?: string }) {
         {page.summary && (
           <p className="mt-2 text-base text-[#475569]">{page.summary}</p>
         )}
-        <div className="mt-6 space-y-4 whitespace-pre-line border-t border-[#E2E8F0] pt-6 text-base leading-relaxed text-[#111827]">
+        <div className="mt-6 space-y-4 break-words whitespace-pre-line border-t border-[#E2E8F0] pt-6 text-base leading-relaxed text-[#111827]">
           {content}
         </div>
       </div>
@@ -149,6 +149,11 @@ export function FaqsPage() {
   );
 }
 
+const DEVELOPER_CONTACTS = [
+  { name: 'Patel Arsh', phone: '+91 70691 82990', tel: '+917069182990' },
+  { name: 'Masu Safdar', phone: '+91 99980 75970', tel: '+919998075970' },
+] as const;
+
 type ContactFormValues = z.infer<typeof contactEnquirySchema>;
 
 export function ContactPage() {
@@ -190,6 +195,51 @@ export function ContactPage() {
           Report a schedule correction, submit venue updates, or request visitor assistance.
         </p>
       </div>
+
+      <section
+        aria-labelledby="developer-contacts-heading"
+        className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+      >
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2
+              id="developer-contacts-heading"
+              className="text-lg font-bold text-[#111827]"
+            >
+              Developer Support Numbers
+            </h2>
+            <p className="text-sm text-[#475569]">
+              Technical management and portal support by SpaceOn Technology.
+            </p>
+          </div>
+          <span className="self-start rounded-lg bg-[#E8F5EC] px-3 py-1 text-xs font-bold text-[#064E3B] sm:self-center">
+            Developer Contact
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {DEVELOPER_CONTACTS.map((dev) => (
+            <div
+              key={dev.tel}
+              className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-4"
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#047857]">
+                  Developer
+                </p>
+                <p className="mt-0.5 text-base font-bold text-[#111827]">{dev.name}</p>
+              </div>
+              <a
+                href={`tel:${dev.tel}`}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#064E3B]/25 bg-white px-4 text-sm font-bold text-[#064E3B] transition-colors hover:border-[#064E3B] hover:bg-[#E8F5EC]"
+              >
+                <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{dev.phone}</span>
+              </a>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {submitted && (
         <div

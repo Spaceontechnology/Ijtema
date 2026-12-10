@@ -131,7 +131,10 @@ export function StateDetailPage() {
   return (
     <div className="mx-auto max-w-[1280px] space-y-8 px-4 py-6 sm:px-6 sm:py-8">
       <div>
-        <Link to="/states" className="text-sm font-semibold text-[#064E3B] hover:underline">
+        <Link
+          to="/states"
+          className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[#064E3B] hover:underline"
+        >
           Back to all states
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-[#111827] sm:text-3xl">

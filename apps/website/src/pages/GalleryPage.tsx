@@ -72,11 +72,11 @@ export function GalleryPage() {
 
       {eventGalleries.map((ev) => (
         <section key={ev._id} className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-[#111827]">{ev.title}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="break-words text-lg font-bold text-[#111827]">{ev.title}</h2>
             <Link
               to={`/events/${ev.slug}`}
-              className="text-sm font-semibold text-[#064E3B] hover:underline"
+              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[#064E3B] hover:underline"
             >
               View event
             </Link>

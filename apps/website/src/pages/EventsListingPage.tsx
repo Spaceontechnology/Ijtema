@@ -262,7 +262,7 @@ export function EventsListingPage() {
 
       {/* Pagination */}
       {meta && (meta.totalPages ?? 1) > 1 && (
-        <nav aria-label="Pagination" className="flex items-center justify-center gap-2 pt-4">
+        <nav aria-label="Pagination" className="flex flex-wrap items-center justify-center gap-2 pt-4">
           <button
             type="button"
             disabled={activePage <= 1}
