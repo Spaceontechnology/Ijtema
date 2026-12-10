@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   ANNOUNCEMENT_TYPES,
   type AnnouncementDTO,
+  type BlogPostDTO,
   type HomepageSectionDTO,
   type IjtemaEventDTO,
   type StateDTO,
@@ -786,6 +787,237 @@ export function FaqsAdminPage() {
             >
               Delete
             </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface BlogDraft {
+  _id?: string;
+  title: string;
+  slug: string;
+  category: string;
+  authorName: string;
+  excerpt: string;
+  content: string;
+  coverImageUrl: string;
+  isFeatured: boolean;
+  isPublished: boolean;
+}
+
+const EMPTY_BLOG_DRAFT: BlogDraft = {
+  title: '',
+  slug: '',
+  category: 'Travel Guidance',
+  authorName: 'Ijtema India Desk',
+  excerpt: '',
+  content: '',
+  coverImageUrl: '/images/card-ijtema.webp',
+  isFeatured: false,
+  isPublished: true,
+};
+
+export function BlogsAdminPage() {
+  const qc = useQueryClient();
+  const pushToast = useToastStore((s) => s.pushToast);
+  const [editing, setEditing] = useState<BlogDraft | null>(null);
+
+  const query = useQuery({
+    queryKey: ['admin-blogs'],
+    queryFn: () => apiRequest<BlogPostDTO[]>('/admin/blogs'),
+  });
+
+  const saveMut = useMutation({
+    mutationFn: () => {
+      if (!editing) throw new Error('No blog post selected');
+      return editing._id
+        ? apiRequest(`/admin/blogs/${editing._id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(editing),
+          })
+        : apiRequest('/admin/blogs', {
+            method: 'POST',
+            body: JSON.stringify(editing),
+          });
+    },
+    onSuccess: () => {
+      setEditing(null);
+      pushToast({ title: 'Blog article saved', variant: 'success' });
+      void qc.invalidateQueries({ queryKey: ['admin-blogs'] });
+    },
+    onError: (err) => {
+      pushToast({ title: 'Could not save blog article', description: err.message, variant: 'error' });
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => apiRequest(`/admin/blogs/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      pushToast({ title: 'Blog article deleted', variant: 'success' });
+      void qc.invalidateQueries({ queryKey: ['admin-blogs'] });
+    },
+  });
+
+  if (query.isLoading) return <TableSkeleton />;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Blog Articles</h1>
+        <button
+          type="button"
+          onClick={() => setEditing({ ...EMPTY_BLOG_DRAFT })}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-sm font-semibold text-white"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>New Article</span>
+        </button>
+      </div>
+
+      {editing && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveMut.mutate();
+          }}
+          className="space-y-3 rounded-2xl border border-[#064E3B] bg-white p-5"
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <input
+              value={editing.title}
+              onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+              placeholder="Article title"
+              required
+              className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+            />
+            <input
+              value={editing.slug}
+              onChange={(e) => setEditing({ ...editing, slug: e.target.value })}
+              placeholder="url-slug (auto if empty)"
+              className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+            />
+            <input
+              value={editing.category}
+              onChange={(e) => setEditing({ ...editing, category: e.target.value })}
+              placeholder="Category (e.g. Travel Guidance)"
+              required
+              className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+            />
+            <input
+              value={editing.authorName}
+              onChange={(e) => setEditing({ ...editing, authorName: e.target.value })}
+              placeholder="Author name"
+              required
+              className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+            />
+          </div>
+
+          <input
+            value={editing.coverImageUrl}
+            onChange={(e) => setEditing({ ...editing, coverImageUrl: e.target.value })}
+            placeholder="Cover image path or URL (/images/card-ijtema.webp)"
+            className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+          />
+
+          <input
+            value={editing.excerpt}
+            onChange={(e) => setEditing({ ...editing, excerpt: e.target.value })}
+            placeholder="Short excerpt (at least 10 characters)"
+            required
+            className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+          />
+
+          <textarea
+            rows={6}
+            value={editing.content}
+            onChange={(e) => setEditing({ ...editing, content: e.target.value })}
+            placeholder="Article content..."
+            required
+            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3 text-sm"
+          />
+
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={editing.isPublished}
+                onChange={(e) => setEditing({ ...editing, isPublished: e.target.checked })}
+              />
+              <span>Published</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={editing.isFeatured}
+                onChange={(e) => setEditing({ ...editing, isFeatured: e.target.checked })}
+              />
+              <span>Featured on Homepage</span>
+            </label>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={saveMut.isPending}
+              className="min-h-[44px] rounded-xl bg-[#064E3B] px-5 text-sm font-semibold text-white"
+            >
+              Save Article
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(null)}
+              className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="space-y-3">
+        {(query.data?.data ?? []).map((post) => (
+          <div
+            key={post._id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold text-[#111827]">{post.title}</p>
+              <p className="mt-0.5 text-xs text-[#475569]">
+                {post.category} · By {post.authorName} · /blog/{post.slug} ·{' '}
+                {post.isPublished ? 'Published' : 'Draft'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setEditing({
+                    _id: post._id,
+                    title: post.title,
+                    slug: post.slug,
+                    category: post.category,
+                    authorName: post.authorName,
+                    excerpt: post.excerpt,
+                    content: post.content,
+                    coverImageUrl: post.coverImageUrl || '/images/card-ijtema.webp',
+                    isFeatured: post.isFeatured,
+                    isPublished: post.isPublished,
+                  })
+                }
+                className="min-h-[40px] rounded-xl border border-[#E2E8F0] px-3.5 text-xs font-semibold hover:border-[#064E3B]"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteMut.mutate(post._id)}
+                className="min-h-[40px] px-2 text-xs font-semibold text-[#DC2626]"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         ))}
       </div>

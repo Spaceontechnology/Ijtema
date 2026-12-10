@@ -189,6 +189,34 @@ export const announcementUpsertSchema = z.object({
     .optional(),
 });
 
+export const blogPostUpsertSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  slug: z.string().trim().max(220).optional().or(z.literal('')),
+  category: z.string().trim().min(2).max(80).default('Travel Guidance'),
+  authorName: z.string().trim().min(2).max(120).default('Ijtema India Desk'),
+  excerpt: z.string().trim().min(10).max(500),
+  content: z.string().trim().min(20).max(25000),
+  coverImageUrl: z.string().trim().max(500).optional().or(z.literal('')),
+  isFeatured: z.boolean().default(false),
+  isPublished: z.boolean().default(true),
+  seo: z
+    .object({
+      metaTitle: z.string().max(120).optional().or(z.literal('')),
+      metaDescription: z.string().max(320).optional().or(z.literal('')),
+    })
+    .optional(),
+  translations: z
+    .record(
+      z.object({
+        title: z.string().max(200).optional(),
+        category: z.string().max(80).optional(),
+        excerpt: z.string().max(500).optional(),
+        content: z.string().max(25000).optional(),
+      }),
+    )
+    .optional(),
+});
+
 export const userCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email(),

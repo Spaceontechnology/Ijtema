@@ -83,6 +83,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/pages', label: 'Pages', Icon: FileText, permission: 'cms:manage' },
       { to: '/homepage-builder', label: 'Homepage Builder', Icon: LayoutTemplate, permission: 'cms:manage' },
       { to: '/menus', label: 'Navigation Menus', Icon: Globe, permission: 'cms:manage' },
+      { to: '/blogs', label: 'Blog Articles', Icon: FileText, permission: 'cms:manage' },
       { to: '/faqs', label: 'FAQs', Icon: HelpCircle, permission: 'cms:manage' },
     ],
   },

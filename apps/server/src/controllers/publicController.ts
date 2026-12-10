@@ -11,6 +11,7 @@ import { env } from '../config/env.js';
 import { sendMail } from '../config/mailer.js';
 import {
   Announcement,
+  BlogPost,
   ContactEnquiry,
   District,
   EventCategory,
@@ -70,6 +71,7 @@ export async function getHome(_req: Request, res: Response): Promise<void> {
     headerMenu,
     footerQuickMenu,
     footerLegalMenu,
+    blogs,
   ] = await Promise.all([
     Setting.findOne({ key: 'global' }).lean(),
     HomepageSection.find().sort({ order: 1 }).lean(),
@@ -94,6 +96,7 @@ export async function getHome(_req: Request, res: Response): Promise<void> {
     Menu.findOne({ location: 'header' }).lean(),
     Menu.findOne({ location: 'footer_quick' }).lean(),
     Menu.findOne({ location: 'footer_legal' }).lean(),
+    BlogPost.find({ isPublished: true }).sort({ isFeatured: -1, publishedAt: -1 }).limit(3).lean(),
   ]);
 
   const serialized = publishedEvents.map((e) =>
@@ -154,6 +157,7 @@ export async function getHome(_req: Request, res: Response): Promise<void> {
       upcomingEvents: upcomingEvents.slice(0, 9),
       states: enrichedStates,
       categories,
+      blogs,
       menus: {
         header: headerMenu,
         footer_quick: footerQuickMenu,
@@ -673,6 +677,38 @@ export async function listFaqs(_req: Request, res: Response): Promise<void> {
   res.json({ success: true, data: faqs });
 }
 
+export async function listBlogs(req: Request, res: Response): Promise<void> {
+  const filter: Record<string, unknown> = { isPublished: true };
+  if (req.query.category) {
+    filter.category = String(req.query.category);
+  }
+  if (req.query.q) {
+    const q = String(req.query.q).trim();
+    if (q) {
+      filter.$or = [
+        { title: { $regex: q, $options: 'i' } },
+        { excerpt: { $regex: q, $options: 'i' } },
+        { category: { $regex: q, $options: 'i' } },
+      ];
+    }
+  }
+  const blogs = await BlogPost.find(filter)
+    .sort({ isFeatured: -1, publishedAt: -1 })
+    .lean();
+  res.json({ success: true, data: blogs });
+}
+
+export async function getBlogBySlug(req: Request, res: Response): Promise<void> {
+  const blog = await BlogPost.findOne({
+    slug: String(req.params.slug ?? '').toLowerCase(),
+    isPublished: true,
+  }).lean();
+  if (!blog) {
+    throw new AppError(404, 'Blog post not found', 'BLOG_NOT_FOUND');
+  }
+  res.json({ success: true, data: blog });
+}
+
 export async function getPublicSettings(_req: Request, res: Response): Promise<void> {
   const settings = await Setting.findOne({ key: 'global' }).lean();
   res.json({ success: true, data: settings });
@@ -715,7 +751,7 @@ export async function submitContactEnquiry(req: Request, res: Response): Promise
 
 export async function getSitemapXml(_req: Request, res: Response): Promise<void> {
   const baseUrl = env.publicSiteUrl.replace(/\/$/, '');
-  const [events, states, districts, pages] = await Promise.all([
+  const [events, states, districts, pages, blogs] = await Promise.all([
     IjtemaEvent.find(basePublishedFilter())
       .populate('state', 'slug')
       .populate('district', 'slug')
@@ -724,6 +760,7 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     State.find({ isActive: true }).select('slug updatedAt').lean(),
     District.find({ isActive: true }).select('slug updatedAt').lean(),
     Page.find({ isPublished: true }).select('slug updatedAt').lean(),
+    BlogPost.find({ isPublished: true }).select('slug updatedAt').lean(),
   ]);
 
   const staticPaths = [
@@ -733,6 +770,7 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     '/districts',
     '/calendar',
     '/announcements',
+    '/blog',
     '/gallery',
     '/guidelines',
     '/faqs',
@@ -770,6 +808,13 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     urls.push({
       loc: `${baseUrl}/pages/${pg.slug}`,
       lastmod: (pg as { updatedAt?: Date }).updatedAt?.toISOString(),
+    });
+  }
+
+  for (const b of blogs) {
+    urls.push({
+      loc: `${baseUrl}/blog/${b.slug}`,
+      lastmod: (b as { updatedAt?: Date }).updatedAt?.toISOString(),
     });
   }
 

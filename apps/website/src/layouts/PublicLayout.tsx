@@ -63,6 +63,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     { label: 'All Ijtema', href: '/ijtema', isVisible: true },
     { label: 'Ijtema Calendar', href: '/calendar', isVisible: true },
     { label: 'Browse States', href: '/states', isVisible: true },
+    { label: 'Guides & Blog', href: '/blog', isVisible: true },
     { label: 'Guidelines', href: '/guidelines', isVisible: true },
     { label: 'FAQs', href: '/faqs', isVisible: true },
     { label: 'Contact & Help', href: '/contact', isVisible: true },
@@ -390,6 +391,12 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 {item.label}
               </NavLink>
             ))}
+            <Link
+              to="/blog"
+              className="flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-base font-semibold text-[#111827] hover:bg-[#F8FAF9]"
+            >
+              Guides &amp; Blog
+            </Link>
             <Link
               to="/guidelines"
               className="flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-base font-semibold text-[#111827] hover:bg-[#F8FAF9]"

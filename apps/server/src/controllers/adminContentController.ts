@@ -1,10 +1,11 @@
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
-import { announcementUpsertSchema, userCreateSchema } from '@ijtema/shared';
+import { announcementUpsertSchema, blogPostUpsertSchema, userCreateSchema } from '@ijtema/shared';
 import { storeUploadedFile } from '../config/cloudinary.js';
 import {
   ActivityLog,
   Announcement,
+  BlogPost,
   City,
   ContactEnquiry,
   District,
@@ -404,6 +405,73 @@ export async function adminUpdateFaq(req: Request, res: Response): Promise<void>
 
 export async function adminDeleteFaq(req: Request, res: Response): Promise<void> {
   await FAQ.findByIdAndDelete(req.params.id);
+  res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminListBlogs(_req: Request, res: Response): Promise<void> {
+  const blogs = await BlogPost.find().sort({ publishedAt: -1, createdAt: -1 }).lean();
+  res.json({ success: true, data: blogs });
+}
+
+export async function adminCreateBlog(req: Request, res: Response): Promise<void> {
+  const input = blogPostUpsertSchema.parse(req.body);
+  const blog = await BlogPost.create({
+    ...input,
+    slug: slugify(input.slug || input.title),
+    coverImageUrl: input.coverImageUrl || '/images/card-ijtema.webp',
+    updatedBy: req.user!.id,
+  });
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'blog.create',
+    entityType: 'BlogPost',
+    entityId: String(blog._id),
+    summary: `Created blog post: ${blog.title}`,
+  });
+
+  res.status(201).json({ success: true, data: blog });
+}
+
+export async function adminUpdateBlog(req: Request, res: Response): Promise<void> {
+  const input = blogPostUpsertSchema.partial().parse(req.body);
+  const updateData: Record<string, unknown> = { ...input, updatedBy: req.user!.id };
+  if (input.slug) updateData.slug = slugify(input.slug);
+
+  const updated = await BlogPost.findByIdAndUpdate(req.params.id, updateData, { new: true });
+  if (!updated) throw new AppError(404, 'Blog post not found', 'NOT_FOUND');
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'blog.update',
+    entityType: 'BlogPost',
+    entityId: String(updated._id),
+    summary: `Updated blog post: ${updated.title}`,
+  });
+
+  res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteBlog(req: Request, res: Response): Promise<void> {
+  const deleted = await BlogPost.findByIdAndDelete(req.params.id);
+  if (deleted) {
+    await recordActivityLog({
+      req,
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      actorEmail: req.user!.email,
+      action: 'blog.delete',
+      entityType: 'BlogPost',
+      entityId: String(deleted._id),
+      summary: `Deleted blog post: ${deleted.title}`,
+    });
+  }
   res.json({ success: true, data: { deleted: true } });
 }
 

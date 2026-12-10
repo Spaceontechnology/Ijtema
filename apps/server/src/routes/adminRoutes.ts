@@ -98,6 +98,11 @@ adminRouter.post('/faqs', requirePermission('cms:manage'), asyncHandler(contentC
 adminRouter.patch('/faqs/:id', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminUpdateFaq));
 adminRouter.delete('/faqs/:id', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminDeleteFaq));
 
+adminRouter.get('/blogs', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminListBlogs));
+adminRouter.post('/blogs', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminCreateBlog));
+adminRouter.patch('/blogs/:id', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminUpdateBlog));
+adminRouter.delete('/blogs/:id', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminDeleteBlog));
+
 // Enquiries & Notifications
 adminRouter.get('/enquiries', requirePermission('enquiries:manage'), asyncHandler(contentCtrl.adminListEnquiries));
 adminRouter.patch('/enquiries/:id', requirePermission('enquiries:manage'), asyncHandler(contentCtrl.adminUpdateEnquiry));

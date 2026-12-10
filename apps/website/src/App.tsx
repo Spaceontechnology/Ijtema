@@ -15,6 +15,7 @@ import { StateDetailPage, StatesPage } from './pages/StatesPage';
 import { DistrictDetailPage, DistrictsPage } from './pages/DistrictsPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { AnnouncementsPage } from './pages/AnnouncementsPage';
+import { BlogDetailPage, BlogListPage } from './pages/BlogPage';
 import { GalleryPage } from './pages/GalleryPage';
 import { CmsPageView, ContactPage, FaqsPage } from './pages/StaticPages';
 
@@ -32,6 +33,8 @@ export function AppRoutes() {
         <Route path="/districts/:slug" element={<DistrictDetailPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/announcements" element={<AnnouncementsPage />} />
+        <Route path="/blog" element={<BlogListPage />} />
+        <Route path="/blog/:slug" element={<BlogDetailPage />} />
         <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/guidelines" element={<CmsPageView forcedSlug="guidelines" />} />
         <Route path="/about" element={<CmsPageView forcedSlug="about-us" />} />

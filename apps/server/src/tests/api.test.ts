@@ -168,4 +168,16 @@ describe('Ijtema India REST API', () => {
     expect(valid.status).toBe(201);
     expect(valid.body.data.slug).toBe('gondal-road-district-gathering');
   });
+
+  it('serves published blog articles on /home and /blogs endpoints', async () => {
+    const listRes = await request(app).get('/api/v1/blogs');
+    expect(listRes.status).toBe(200);
+    expect(Array.isArray(listRes.body.data)).toBe(true);
+    expect(listRes.body.data.length).toBeGreaterThanOrEqual(3);
+
+    const firstSlug = listRes.body.data[0].slug;
+    const detailRes = await request(app).get(`/api/v1/blogs/${firstSlug}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.slug).toBe(firstSlug);
+  });
 });

@@ -14,6 +14,7 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import {
   Announcement,
+  BlogPost,
   City,
   District,
   EventCategory,
@@ -865,6 +866,13 @@ export async function ensureSeeded(force = false): Promise<void> {
       isVisible: true,
       order: 7,
     },
+    {
+      key: 'blogs',
+      title: 'Ijtema Guides & Blog',
+      subtitle: 'Practical checklists and travel tips for attendees across India.',
+      isVisible: true,
+      order: 8,
+    },
   ];
   for (const sec of sectionSeeds) {
     await HomepageSection.findOneAndUpdate({ key: sec.key }, sec, { upsert: true, new: true });
@@ -890,9 +898,10 @@ export async function ensureSeeded(force = false): Promise<void> {
         { label: 'All Ijtema', href: '/ijtema', order: 1, isVisible: true },
         { label: 'Ijtema Calendar', href: '/calendar', order: 2, isVisible: true },
         { label: 'Browse States', href: '/states', order: 3, isVisible: true },
-        { label: 'Guidelines', href: '/guidelines', order: 4, isVisible: true },
-        { label: 'FAQs', href: '/faqs', order: 5, isVisible: true },
-        { label: 'Contact & Help', href: '/contact', order: 6, isVisible: true },
+        { label: 'Guides & Blog', href: '/blog', order: 4, isVisible: true },
+        { label: 'Guidelines', href: '/guidelines', order: 5, isVisible: true },
+        { label: 'FAQs', href: '/faqs', order: 6, isVisible: true },
+        { label: 'Contact & Help', href: '/contact', order: 7, isVisible: true },
       ],
     },
     {
@@ -946,6 +955,56 @@ export async function ensureSeeded(force = false): Promise<void> {
     },
     { upsert: true, new: true },
   );
+
+  // 16. Sample Guides & Blog Posts
+  const blogSeeds = [
+    {
+      title: 'Planning Your Visit to a 3-Day State or District Ijtema',
+      slug: 'planning-visit-3-day-state-or-district-ijtema',
+      category: 'Travel Guidance',
+      authorName: 'Ijtema India Desk',
+      excerpt:
+        'A straightforward pre-travel checklist covering arrival windows, railway transfers, bedding essentials, and IST schedule tracking.',
+      content:
+        'Attending a multi-day gathering is smoother when travel and arrival timings are confirmed ahead of time.\n\n1. Verify Official IST Dates\nAlways check the event detail page for confirmed arrival times, bayanat timings, and the Final Dua schedule in Indian Standard Time (IST).\n\n2. Plan Local Rail and Bus Transfers\nUse the Location tab on each gathering page to check nearby railway stations, state transport bus stands, and entry gate notes.\n\n3. Carry Light Essentials\nPack drinking water bottles, personal prayer mats, weather-appropriate bedding, and essential personal medicines clearly labeled.\n\nNote: Sample guide content for demonstration purposes. Always verify event-specific instructions published by local organizers.',
+      coverImageUrl: '/images/card-ijtema.webp',
+      isFeatured: true,
+      isPublished: true,
+      publishedAt: new Date(Date.now() - 86400_000 * 3),
+    },
+    {
+      title: 'Accessibility Tips for Senior Citizens and Elderly Visitors',
+      slug: 'accessibility-tips-senior-citizens-elderly-visitors',
+      category: 'Accessibility',
+      authorName: 'Accessibility Coordinator',
+      excerpt:
+        'How elderly attendees and families can review senior seating zones, medical desks, and closer parking drop-offs before travelling.',
+      content:
+        'Ijtema India is designed so elderly family members and local coordinators can easily review accessible facilities prior to departure.\n\n1. Inspect Confirmed Venue Facilities\nOpen the Facilities tab on any listing to verify wheelchair paths, dedicated wudu areas, and on-site medical assistance availability.\n\n2. Coordinate Drop-Off Timing\nArrive before peak congestion windows and use authorized drop-off lanes close to designated senior sections.\n\n3. Save Emergency Organizer Contacts\nNote the authorized public help desk contact listed on the Contact tab of the event page before setting out.\n\nNote: Sample guide content for demonstration purposes.',
+      coverImageUrl: '/images/card-courtyard.webp',
+      isFeatured: true,
+      isPublished: true,
+      publishedAt: new Date(Date.now() - 86400_000 * 2),
+    },
+    {
+      title: 'Water, Wudu, and Gathering Grounds Preparedness',
+      slug: 'water-wudu-and-gathering-grounds-preparedness',
+      category: 'Preparation',
+      authorName: 'Portal Editorial Desk',
+      excerpt:
+        'Practical pointers for keeping grounds clean, staying hydrated, and locating food stalls and lost-and-found desks.',
+      content:
+        'Large district and state gatherings run comfortably when attendees stay aware of the venue map and utility zones.\n\n1. Locate Wudu and Drinking Water Points Early\nUpon arriving at the ground, identify the nearest wudu enclosures and filtered drinking water stations.\n\n2. Keep Personal Identification Handy\nElderly visitors traveling in groups should carry a small card with their group coordinator phone number and tent sector.\n\n3. Monitor Official Announcements\nCheck the Announcements section on the portal for weather advisories, gate updates, or departure transport adjustments.\n\nNote: Sample guide content for demonstration purposes.',
+      coverImageUrl: '/images/card-dome.webp',
+      isFeatured: true,
+      isPublished: true,
+      publishedAt: new Date(Date.now() - 86400_000),
+    },
+  ];
+
+  for (const post of blogSeeds) {
+    await BlogPost.findOneAndUpdate({ slug: post.slug }, post, { upsert: true, new: true });
+  }
 
   logger.info('Database seeding completed.');
 }

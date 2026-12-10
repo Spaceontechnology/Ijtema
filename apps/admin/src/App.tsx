@@ -18,6 +18,7 @@ import {
 import { ProgrammeManagerPage } from './pages/ProgrammeManagerPage';
 import {
   AnnouncementsAdminPage,
+  BlogsAdminPage,
   FaqsAdminPage,
   HomepageBuilderPage,
   MediaAdminPage,
@@ -105,6 +106,7 @@ function ProtectedRoutes() {
         <Route path="/pages" element={<PagesAdminPage />} />
         <Route path="/homepage-builder" element={<HomepageBuilderPage />} />
         <Route path="/menus" element={<MenusAdminPage />} />
+        <Route path="/blogs" element={<BlogsAdminPage />} />
         <Route path="/faqs" element={<FaqsAdminPage />} />
 
         <Route path="/enquiries" element={<EnquiriesAdminPage />} />

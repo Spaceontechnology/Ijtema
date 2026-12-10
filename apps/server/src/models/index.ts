@@ -14,6 +14,7 @@ export * from './IjtemaEvent.js';
 export * from './Announcement.js';
 export * from './Media.js';
 export * from './Page.js';
+export * from './BlogPost.js';
 export * from './FAQ.js';
 export * from './Menu.js';
 export * from './HomepageSection.js';

@@ -25,6 +25,8 @@ publicRouter.get('/calendar', asyncHandler(pubCtrl.getCalendar));
 publicRouter.get('/announcements', asyncHandler(pubCtrl.listAnnouncements));
 publicRouter.get('/gallery', asyncHandler(pubCtrl.getGallery));
 publicRouter.get('/pages/:slug', asyncHandler(pubCtrl.getPageBySlug));
+publicRouter.get('/blogs', asyncHandler(pubCtrl.listBlogs));
+publicRouter.get('/blogs/:slug', asyncHandler(pubCtrl.getBlogBySlug));
 publicRouter.get('/menus/:location', asyncHandler(pubCtrl.getMenuByLocation));
 publicRouter.get('/faqs', asyncHandler(pubCtrl.listFaqs));
 publicRouter.get('/settings/public', asyncHandler(pubCtrl.getPublicSettings));

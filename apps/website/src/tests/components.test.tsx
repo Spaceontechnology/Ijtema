@@ -5,7 +5,8 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from '../locales/i18n';
 import { OngoingIjtemaCard } from '../components/OngoingIjtemaCard';
 import { UpcomingIjtemaCard } from '../components/UpcomingIjtemaCard';
-import type { IjtemaEventDTO } from '@ijtema/shared';
+import { BlogCard } from '../components/BlogCard';
+import type { BlogPostDTO, IjtemaEventDTO } from '@ijtema/shared';
 
 const baseEvent: IjtemaEventDTO = {
   _id: 'evt-1',
@@ -83,5 +84,35 @@ describe('Public Ijtema Cards', () => {
     expect(screen.getByText('Rajkot District Ijtema')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View Details/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Share Rajkot District Ijtema/i })).toBeInTheDocument();
+  });
+
+  it('renders BlogCard with category, title, and author attribution', () => {
+    const samplePost: BlogPostDTO = {
+      _id: 'blog-1',
+      title: 'Planning Your Visit to a 3-Day Ijtema',
+      slug: 'planning-visit-3-day-ijtema',
+      category: 'Travel Guidance',
+      authorName: 'Ijtema India Desk',
+      excerpt: 'Pre-travel preparation checklist for visitors.',
+      content: 'Detailed guidance text.',
+      coverImageUrl: '/images/card-ijtema.webp',
+      isFeatured: true,
+      isPublished: true,
+    };
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>
+          <BlogCard post={samplePost} />
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+
+    expect(screen.getByText('Travel Guidance')).toBeInTheDocument();
+    expect(screen.getByText('Planning Your Visit to a 3-Day Ijtema')).toBeInTheDocument();
+    expect(screen.getByText('Ijtema India Desk')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Planning Your Visit to a 3-Day Ijtema/i }),
+    ).toHaveAttribute('href', '/blog/planning-visit-3-day-ijtema');
   });
 });

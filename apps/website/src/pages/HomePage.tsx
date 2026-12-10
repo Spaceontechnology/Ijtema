@@ -16,6 +16,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { publicApi } from '../services/api';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
+import { BlogCard } from '../components/BlogCard';
 import { EventFilters, type FilterValues } from '../components/EventFilters';
 import { OngoingIjtemaCard } from '../components/OngoingIjtemaCard';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
@@ -49,6 +50,7 @@ export function HomePage() {
   const ongoingEvents = data?.ongoingEvents ?? [];
   const upcomingEvents = data?.upcomingEvents ?? [];
   const announcements = data?.announcements ?? [];
+  const blogs = data?.blogs ?? [];
   const faqs = faqsQuery.data?.data ?? [];
   const sectionsMap = new Map((data?.sections ?? []).map((s) => [s.key, s]));
 
@@ -389,6 +391,33 @@ export function HomePage() {
                       </span>
                       <ChevronRight className="h-5 w-5 shrink-0 text-[#475569]" aria-hidden="true" />
                     </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Helpful Guides & Blog Cards (3-column clean editorial grid) */}
+            {isVisible('blogs') && blogs.length > 0 && (
+              <section aria-labelledby="home-blog-heading" className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h2 id="home-blog-heading" className="text-2xl font-bold text-[#111827]">
+                      {t('sections.blogTitle')}
+                    </h2>
+                    <p className="mt-1 text-sm text-[#475569]">{t('sections.blogDesc')}</p>
+                  </div>
+                  <Link
+                    to="/blog"
+                    className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-[#064E3B] hover:underline"
+                  >
+                    <span>{t('sections.viewAllBlogs')}</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {blogs.slice(0, 3).map((post) => (
+                    <BlogCard key={post._id} post={post} />
                   ))}
                 </div>
               </section>

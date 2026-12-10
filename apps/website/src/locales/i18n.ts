@@ -62,6 +62,9 @@ const resources = {
         faqDesc: 'Simple answers about timings, schedules, and venue facilities.',
         allFaqs: 'View All FAQs',
         askQuestion: 'Contact & Help',
+        blogTitle: 'Ijtema Guides & Blog',
+        blogDesc: 'Practical checklists and travel tips for attendees across India.',
+        viewAllBlogs: 'View all articles',
       },
       quick: {
         calendarTitle: 'Ijtema Calendar',
@@ -171,6 +174,9 @@ const resources = {
         faqDesc: 'समय, कार्यक्रम और सुविधाओं से जुड़े सरल उत्तर।',
         allFaqs: 'सभी प्रश्न देखें',
         askQuestion: 'संपर्क और सहायता',
+        blogTitle: 'इज्तिमा मार्गदर्शिका और ब्लॉग',
+        blogDesc: 'यात्रियों और बुज़ुर्गों के लिए उपयोगी जानकारी और सुझाव।',
+        viewAllBlogs: 'सभी लेख देखें',
       },
       quick: {
         calendarTitle: 'इज्तिमा कैलेंडर',
@@ -280,6 +286,9 @@ const resources = {
         faqDesc: 'સમય, કાર્યક્રમ અને સુવિધાઓ અંગે સરળ જવાબો.',
         allFaqs: 'તમામ પ્રશ્નો જુઓ',
         askQuestion: 'સંપર્ક અને મદદ',
+        blogTitle: 'ઇજ્તેમા માર્ગદર્શિકા અને બ્લોગ',
+        blogDesc: 'મુસાફરી અને વડીલોની સુવિધા માટે ઉપયોગી માહિતી.',
+        viewAllBlogs: 'તમામ લેખો જુઓ',
       },
       quick: {
         calendarTitle: 'ઇજ્તેમા કેલેન્ડર',
@@ -389,6 +398,9 @@ const resources = {
         faqDesc: 'اوقات، نظام الاوقات اور سہولیات سے متعلق آسان جوابات۔',
         allFaqs: 'تمام سوالات دیکھیں',
         askQuestion: 'رابطہ اور مدد',
+        blogTitle: 'اجتماع رہنمائی اور بلاگ',
+        blogDesc: 'شرکاء اور بزرگوں کے لیے سفر اور انتظامات سے متعلق مفید مشورے۔',
+        viewAllBlogs: 'تمام مضامین دیکھیں',
       },
       quick: {
         calendarTitle: 'اجتماع کیلنڈر',

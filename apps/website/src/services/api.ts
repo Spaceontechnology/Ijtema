@@ -1,6 +1,7 @@
 import type {
   AnnouncementDTO,
   ApiResponse,
+  BlogPostDTO,
   DistrictDTO,
   EventCategoryDTO,
   HomepageSectionDTO,
@@ -37,6 +38,7 @@ export interface HomePayload {
   upcomingEvents: IjtemaEventDTO[];
   states: StateDTO[];
   categories: EventCategoryDTO[];
+  blogs?: BlogPostDTO[];
   menus: {
     header?: { items: Array<{ label: string; href: string; isVisible: boolean }> };
     footer_quick?: { items: Array<{ label: string; href: string; isVisible: boolean }> };
@@ -108,6 +110,14 @@ export const publicApi = {
         category: string;
       }>
     >('/faqs'),
+  getBlogs: (params?: { category?: string; q?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.category) qs.set('category', params.category);
+    if (params?.q) qs.set('q', params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return fetchJson<BlogPostDTO[]>(`/blogs${suffix}`);
+  },
+  getBlogBySlug: (slug: string) => fetchJson<BlogPostDTO>(`/blogs/${slug}`),
   submitContact: (payload: {
     name: string;
     email: string;

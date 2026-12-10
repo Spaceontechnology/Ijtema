@@ -195,6 +195,32 @@ export interface AnnouncementDTO {
   >;
 }
 
+export interface BlogPostDTO {
+  _id: string;
+  title: string;
+  slug: string;
+  category: string;
+  authorName: string;
+  excerpt: string;
+  content: string;
+  coverImageUrl?: string;
+  isFeatured: boolean;
+  isPublished: boolean;
+  publishedAt?: string;
+  seo?: {
+    metaTitle?: string;
+    metaDescription?: string;
+  };
+  translations?: Partial<
+    Record<
+      SupportedLocale,
+      { title?: string; category?: string; excerpt?: string; content?: string }
+    >
+  >;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface HomepageSectionDTO {
   _id: string;
   key: string;
