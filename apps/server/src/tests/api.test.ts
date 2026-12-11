@@ -25,12 +25,17 @@ describe('Ijtema India REST API', () => {
     expect(res.body.db?.connected).toBe(true);
   });
 
-  it('rejects unapproved cross-origin CORS requests', async () => {
+  it('rejects unapproved cross-origin CORS requests and allows dev LAN origins', async () => {
     const res = await request(app)
       .get('/api/v1/health')
       .set('Origin', 'https://evil.example.com');
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('CORS_FORBIDDEN');
+
+    const lanRes = await request(app)
+      .get('/api/v1/health')
+      .set('Origin', 'http://192.168.1.50:5174');
+    expect(lanRes.status).toBe(200);
   });
 
   it('serves home payload with ongoing, upcoming, states, and announcements', async () => {

@@ -20,7 +20,7 @@ export async function connectDatabase(): Promise<{ inMemory: boolean }> {
 
   try {
     await mongoose.connect(env.mongodbUri, {
-      serverSelectionTimeoutMS: 3500,
+      serverSelectionTimeoutMS: env.nodeEnv === 'production' ? 15000 : 3500,
     });
     logger.info('Connected to MongoDB');
     return { inMemory: false };

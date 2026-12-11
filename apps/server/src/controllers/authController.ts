@@ -38,7 +38,7 @@ function setAuthCookies(res: Response, refreshToken: string, csrfToken: string):
   const commonCookieOptions = {
     domain: env.cookieDomain,
     secure: env.cookieSecure,
-    sameSite: 'lax' as const,
+    sameSite: env.cookieSameSite,
     path: '/',
   };
 
@@ -59,7 +59,7 @@ function clearAuthCookies(res: Response): void {
   const commonCookieOptions = {
     domain: env.cookieDomain,
     secure: env.cookieSecure,
-    sameSite: 'lax' as const,
+    sameSite: env.cookieSameSite,
     path: '/',
   };
   res.clearCookie('refresh_token', commonCookieOptions);

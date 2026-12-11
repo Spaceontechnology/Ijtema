@@ -32,4 +32,9 @@ export const apiRateLimiter = rateLimit({
   max: isTest ? 2000 : 240,
   standardHeaders: true,
   legacyHeaders: false,
+  message: {
+    success: false,
+    code: 'RATE_LIMITED',
+    message: 'Too many requests. Please wait a moment and try again.',
+  },
 });

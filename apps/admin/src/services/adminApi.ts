@@ -1,7 +1,31 @@
 import type { ApiResponse, UserSummaryDTO } from '@ijtema/shared';
 import { useAuthStore } from '../stores/useAuthStore';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+function resolveApiBase(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  if (!configured) return '/api/v1';
+  if (typeof window !== 'undefined') {
+    const pageHost = window.location.hostname;
+    const isPageLocal = pageHost === 'localhost' || pageHost === '127.0.0.1';
+    const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configured);
+    if (!isPageLocal && pointsToLocalhost) {
+      return '/api/v1';
+    }
+  }
+  return configured;
+}
+
+const API_BASE = resolveApiBase();
+
+async function parseJsonSafe<T>(res: Response): Promise<T | null> {
+  const raw = await res.text();
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 function readCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
@@ -26,7 +50,9 @@ async function tryRefresh(): Promise<boolean> {
         },
       });
       if (!res.ok) return false;
-      const body = await res.json();
+      const body = await parseJsonSafe<{
+        data?: { accessToken?: string; csrfToken?: string; user?: UserSummaryDTO };
+      }>(res);
       if (body?.data?.accessToken && body?.data?.user) {
         useAuthStore.getState().setSession({
           accessToken: body.data.accessToken,
@@ -85,7 +111,12 @@ export async function apiRequest<T>(
     }
   }
 
-  const body = await res.json();
+  const body = await parseJsonSafe<ApiResponse<T> & { message?: string }>(res);
+  if (!body) {
+    throw new Error(
+      `API returned a non-JSON response (HTTP ${res.status}). Ensure /api/v1 reaches the backend server.`,
+    );
+  }
   if (!res.ok) {
     throw new Error(body?.message || `Request failed (${res.status})`);
   }
@@ -104,6 +135,7 @@ export const authApi = {
     ),
   logout: () =>
     apiRequest('/auth/logout', { method: 'POST', skipAuthRefresh: true }),
+  me: () => apiRequest<UserSummaryDTO>('/auth/me'),
   refreshSession: () => tryRefresh(),
   forgotPassword: (email: string) =>
     apiRequest('/auth/forgot-password', {

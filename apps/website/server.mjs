@@ -1,4 +1,6 @@
 import express from 'express';
+import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,11 +110,43 @@ async function resolveSeoMeta(reqPath) {
   `;
 }
 
+function proxyToApi(req, res) {
+  const target = new URL(req.originalUrl, API_ORIGIN);
+  const client = target.protocol === 'https:' ? https : http;
+  const headers = { ...req.headers, host: target.host };
+
+  const proxyReq = client.request(
+    target,
+    { method: req.method, headers },
+    (proxyRes) => {
+      res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
+      proxyRes.pipe(res, { end: true });
+    },
+  );
+
+  proxyReq.on('error', () => {
+    if (!res.headersSent) {
+      res.status(502).json({
+        success: false,
+        code: 'UPSTREAM_UNAVAILABLE',
+        message: 'Backend API service is temporarily unavailable',
+      });
+    }
+  });
+
+  req.pipe(proxyReq, { end: true });
+}
+
 async function start() {
   const app = express();
   const clientDist = path.resolve(__dirname, 'dist/client');
   const template = await fs.readFile(path.join(clientDist, 'index.html'), 'utf-8');
   const { render } = await import('./dist/server/entry-server.js');
+
+  app.use('/api', proxyToApi);
+  app.use('/uploads', proxyToApi);
+  app.get('/sitemap.xml', proxyToApi);
+  app.get('/robots.txt', proxyToApi);
 
   app.use('/assets', express.static(path.join(clientDist, 'assets'), { immutable: true, maxAge: '1y' }));
   app.use(express.static(clientDist, { index: false }));

@@ -23,6 +23,13 @@ export const env = {
   cookieDomain:
     process.env.NODE_ENV === 'test' ? undefined : process.env.COOKIE_DOMAIN || undefined,
   cookieSecure: process.env.COOKIE_SECURE === 'true',
+  cookieSameSite: ((): 'lax' | 'strict' | 'none' => {
+    const raw = (process.env.COOKIE_SAME_SITE ?? 'lax').toLowerCase();
+    if (raw === 'none' && process.env.COOKIE_SECURE === 'true') return 'none';
+    if (raw === 'strict') return 'strict';
+    return 'lax';
+  })(),
+  autoSeed: process.env.AUTO_SEED !== 'false',
   websiteUrl: process.env.WEBSITE_URL ?? 'http://localhost:5173',
   adminUrl: process.env.ADMIN_URL ?? 'http://localhost:5174',
   publicSiteUrl: process.env.PUBLIC_SITE_URL ?? 'http://localhost:5173',

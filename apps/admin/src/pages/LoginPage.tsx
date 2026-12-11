@@ -108,6 +108,10 @@ export function LoginPage() {
               <input
                 id="admin-email"
                 type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="email@example.com"
                 {...loginForm.register('email')}
                 className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3.5 text-sm"
@@ -126,6 +130,7 @@ export function LoginPage() {
               <input
                 id="admin-password"
                 type="password"
+                autoComplete="current-password"
                 placeholder="Enter password"
                 {...loginForm.register('password')}
                 className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3.5 text-sm"

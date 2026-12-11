@@ -10,9 +10,22 @@ import type {
   StateDTO,
 } from '@ijtema/shared';
 
-const API_BASE =
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
-  '/api/v1';
+function resolveApiBase(): string {
+  const configured =
+    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_API_BASE_URL : undefined;
+  if (!configured) return '/api/v1';
+  if (typeof window !== 'undefined') {
+    const pageHost = window.location.hostname;
+    const isPageLocal = pageHost === 'localhost' || pageHost === '127.0.0.1';
+    const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configured);
+    if (!isPageLocal && pointsToLocalhost) {
+      return '/api/v1';
+    }
+  }
+  return configured;
+}
+
+const API_BASE = resolveApiBase();
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
   const url = `${API_BASE}${path}`;
@@ -23,7 +36,20 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<ApiRespon
       ...(init?.headers ?? {}),
     },
   });
-  const body = await res.json();
+  const raw = await res.text();
+  let body: (ApiResponse<T> & { message?: string }) | null = null;
+  if (raw) {
+    try {
+      body = JSON.parse(raw) as ApiResponse<T> & { message?: string };
+    } catch {
+      body = null;
+    }
+  }
+  if (!body) {
+    throw new Error(
+      `API returned a non-JSON response (HTTP ${res.status}). Ensure /api/v1 reaches the backend server.`,
+    );
+  }
   if (!res.ok) {
     throw new Error(body?.message || 'Request failed');
   }

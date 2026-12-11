@@ -38,7 +38,7 @@ const queryClient = new QueryClient({
 });
 
 function ProtectedRoutes() {
-  const { accessToken, initialized, setInitialized } = useAuthStore();
+  const { accessToken, initialized, setInitialized, setUser } = useAuthStore();
 
   useEffect(() => {
     if (accessToken) {
@@ -53,6 +53,29 @@ function ProtectedRoutes() {
       active = false;
     };
   }, [accessToken, initialized, setInitialized]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    const syncProfile = () => {
+      if (document.visibilityState === 'hidden') return;
+      authApi
+        .me()
+        .then((res) => {
+          if (active && res.data) setUser(res.data);
+        })
+        .catch(() => {
+          // Handled automatically by apiRequest session refresh/clear on 401
+        });
+    };
+    window.addEventListener('focus', syncProfile);
+    document.addEventListener('visibilitychange', syncProfile);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', syncProfile);
+      document.removeEventListener('visibilitychange', syncProfile);
+    };
+  }, [accessToken, setUser]);
 
   if (!initialized) {
     return (

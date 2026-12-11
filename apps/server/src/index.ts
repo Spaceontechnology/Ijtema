@@ -7,7 +7,7 @@ import { ensureSeeded } from './seeders/seed.js';
 async function bootstrap() {
   validateRuntimeEnv();
   const { inMemory } = await connectDatabase();
-  if (inMemory || env.nodeEnv === 'development') {
+  if (inMemory || env.nodeEnv === 'development' || env.autoSeed) {
     await ensureSeeded(false);
   }
 
