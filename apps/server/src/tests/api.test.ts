@@ -18,10 +18,19 @@ describe('Ijtema India REST API', () => {
     await disconnectDatabase();
   });
 
-  it('returns healthy status with Asia/Kolkata timezone', async () => {
+  it('returns healthy status with Asia/Kolkata timezone and DB readiness', async () => {
     const res = await request(app).get('/api/v1/health');
     expect(res.status).toBe(200);
     expect(res.body.timezone).toBe('Asia/Kolkata');
+    expect(res.body.db?.connected).toBe(true);
+  });
+
+  it('rejects unapproved cross-origin CORS requests', async () => {
+    const res = await request(app)
+      .get('/api/v1/health')
+      .set('Origin', 'https://evil.example.com');
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('CORS_FORBIDDEN');
   });
 
   it('serves home payload with ongoing, upcoming, states, and announcements', async () => {
@@ -179,5 +188,24 @@ describe('Ijtema India REST API', () => {
     const detailRes = await request(app).get(`/api/v1/blogs/${firstSlug}`);
     expect(detailRes.status).toBe(200);
     expect(detailRes.body.data.slug).toBe(firstSlug);
+  });
+
+  it('validates media URLs and serves OpenAPI docs JSON', async () => {
+    const docsRes = await request(app).get('/api/v1/openapi.json');
+    expect(docsRes.status).toBe(200);
+    expect(docsRes.body.paths['/admin/settings']).toBeTruthy();
+
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(loginRes.status).toBe(200);
+
+    const badMedia = await request(app)
+      .post('/api/v1/admin/media')
+      .set('Authorization', `Bearer ${loginRes.body.data.accessToken}`)
+      .send({ title: 'Unsafe Script URL', url: 'javascript:alert(1)' });
+    expect(badMedia.status).toBe(400);
+    expect(badMedia.body.code).toBe('INVALID_URL');
   });
 });

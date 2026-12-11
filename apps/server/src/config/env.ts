@@ -20,11 +20,16 @@ export const env = {
     'dev-ijtema-india-refresh-secret-key-change-in-production-32',
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
-  cookieDomain: process.env.COOKIE_DOMAIN || undefined,
+  cookieDomain:
+    process.env.NODE_ENV === 'test' ? undefined : process.env.COOKIE_DOMAIN || undefined,
   cookieSecure: process.env.COOKIE_SECURE === 'true',
   websiteUrl: process.env.WEBSITE_URL ?? 'http://localhost:5173',
   adminUrl: process.env.ADMIN_URL ?? 'http://localhost:5174',
   publicSiteUrl: process.env.PUBLIC_SITE_URL ?? 'http://localhost:5173',
+  corsOrigins: (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
   adminSetupName: process.env.ADMIN_SETUP_NAME ?? 'Portal Super Admin',
   adminSetupEmail: process.env.ADMIN_SETUP_EMAIL ?? 'admin@ijtemaindia.org',
   adminSetupPassword: process.env.ADMIN_SETUP_PASSWORD ?? 'Admin@Ijtema2026!',
@@ -42,3 +47,23 @@ export const env = {
     from: process.env.SMTP_FROM ?? 'Ijtema India <noreply@ijtemaindia.org>',
   },
 };
+
+export function validateRuntimeEnv(): void {
+  if (env.nodeEnv !== 'production') return;
+
+  const placeholderPrefixes = ['dev-ijtema-india-', 'local-dev-', 'replace-with-strong-'];
+  const checkSecret = (name: string, val: string) => {
+    if (!val || val.length < 32 || placeholderPrefixes.some((p) => val.startsWith(p))) {
+      throw new Error(
+        `${name} must be configured to a strong random secret (>= 32 chars) in production.`,
+      );
+    }
+  };
+
+  checkSecret('JWT_ACCESS_SECRET', env.jwtAccessSecret);
+  checkSecret('JWT_REFRESH_SECRET', env.jwtRefreshSecret);
+
+  if (!process.env.MONGODB_URI && !env.useInMemoryDb) {
+    throw new Error('MONGODB_URI is required in production.');
+  }
+}

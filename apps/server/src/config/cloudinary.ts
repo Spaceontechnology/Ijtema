@@ -61,3 +61,22 @@ export async function storeUploadedFile(
     storage: 'local',
   };
 }
+
+export async function deleteStoredFile(params: {
+  storage?: string;
+  url?: string;
+  publicId?: string;
+}): Promise<void> {
+  if (params.storage === 'cloudinary' && hasCloudinary && params.publicId) {
+    await cloudinary.uploader.destroy(params.publicId).catch(() => undefined);
+    return;
+  }
+
+  if (params.storage === 'local' && params.url?.startsWith('/uploads/')) {
+    const fileName = path.basename(params.url);
+    const resolved = path.resolve(UPLOADS_DIR, fileName);
+    if (resolved.startsWith(UPLOADS_DIR + path.sep)) {
+      await fs.unlink(resolved).catch(() => undefined);
+    }
+  }
+}

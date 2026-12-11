@@ -2,7 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
-import path from 'node:path';
+import mongoose from 'mongoose';
 import swaggerUi from 'swagger-ui-express';
 import { pinoHttp } from 'pino-http';
 import { APP_TIMEZONE } from '@ijtema/shared';
@@ -17,6 +17,7 @@ import { authRouter } from './routes/authRoutes.js';
 import { publicRouter } from './routes/publicRoutes.js';
 import { getRobotsTxt, getSitemapXml } from './controllers/publicController.js';
 import { asyncHandler } from './middleware/errorHandler.js';
+import { AppError } from './utils/AppError.js';
 
 export function createApp() {
   const app = express();
@@ -29,14 +30,30 @@ export function createApp() {
     }),
   );
 
-  const allowedOrigins = [env.websiteUrl, env.adminUrl, 'http://localhost:5173', 'http://localhost:5174'];
+  const devOrigins =
+    env.nodeEnv === 'production'
+      ? []
+      : [
+          'http://localhost:5173',
+          'http://localhost:5174',
+          'http://127.0.0.1:5173',
+          'http://127.0.0.1:5174',
+        ];
+  const allowedOrigins = Array.from(
+    new Set(
+      [env.websiteUrl, env.adminUrl, env.publicSiteUrl, ...env.corsOrigins, ...devOrigins].filter(
+        Boolean,
+      ),
+    ),
+  );
+
   app.use(
     cors({
       origin(origin, callback) {
         if (!origin || allowedOrigins.includes(origin)) {
           return callback(null, true);
         }
-        return callback(null, true);
+        return callback(new AppError(403, 'Origin not allowed by CORS policy', 'CORS_FORBIDDEN'));
       },
       credentials: true,
     }),
@@ -50,25 +67,32 @@ export function createApp() {
     app.use(pinoHttp({ logger }));
   }
 
-  app.use('/uploads', express.static(UPLOADS_DIR));
+  app.use(
+    '/uploads',
+    express.static(UPLOADS_DIR, {
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      },
+    }),
+  );
 
-  app.get('/health', (_req, res) => {
-    res.json({
-      success: true,
-      status: 'ok',
+  const healthHandler = (_req: express.Request, res: express.Response) => {
+    const dbConnected = mongoose.connection.readyState === 1;
+    res.status(dbConnected ? 200 : 503).json({
+      success: dbConnected,
+      status: dbConnected ? 'ok' : 'degraded',
       timezone: APP_TIMEZONE,
+      db: {
+        connected: dbConnected,
+        readyState: mongoose.connection.readyState,
+      },
       timestamp: new Date().toISOString(),
     });
-  });
+  };
 
-  app.get('/api/v1/health', (_req, res) => {
-    res.json({
-      success: true,
-      status: 'ok',
-      timezone: APP_TIMEZONE,
-      timestamp: new Date().toISOString(),
-    });
-  });
+  app.get('/health', healthHandler);
+  app.get('/api/v1/health', healthHandler);
 
   app.get('/api/v1/openapi.json', (_req, res) => res.json(openApiSpec));
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));

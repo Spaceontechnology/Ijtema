@@ -1,7 +1,15 @@
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
-import { announcementUpsertSchema, blogPostUpsertSchema, userCreateSchema } from '@ijtema/shared';
-import { storeUploadedFile } from '../config/cloudinary.js';
+import {
+  announcementUpsertSchema,
+  blogPostUpsertSchema,
+  enquiryUpdateSchema,
+  faqUpsertSchema,
+  pageUpsertSchema,
+  userCreateSchema,
+  userUpdateSchema,
+} from '@ijtema/shared';
+import { deleteStoredFile, storeUploadedFile } from '../config/cloudinary.js';
 import {
   ActivityLog,
   Announcement,
@@ -47,7 +55,13 @@ export async function adminCreateState(req: Request, res: Response): Promise<voi
 }
 
 export async function adminUpdateState(req: Request, res: Response): Promise<void> {
-  const updated = await State.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  const { name, slug, code, type, translations, isActive } = req.body;
+  const updateData: Record<string, unknown> = { name, type, translations, isActive };
+  if (slug) updateData.slug = slugify(String(slug));
+  if (code) updateData.code = String(code).toUpperCase();
+  Object.keys(updateData).forEach((k) => updateData[k] === undefined && delete updateData[k]);
+
+  const updated = await State.findByIdAndUpdate(req.params.id, updateData, { new: true });
   if (!updated) throw new AppError(404, 'State not found', 'NOT_FOUND');
   res.json({ success: true, data: updated });
 }
@@ -57,7 +71,8 @@ export async function adminDeleteState(req: Request, res: Response): Promise<voi
   if (districtCount > 0) {
     throw new AppError(409, 'Remove or reassign districts before deleting this state');
   }
-  await State.findByIdAndDelete(req.params.id);
+  const deleted = await State.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError(404, 'State not found', 'NOT_FOUND');
   res.json({ success: true, data: { deleted: true } });
 }
 
@@ -88,18 +103,24 @@ export async function adminCreateDistrict(req: Request, res: Response): Promise<
 }
 
 export async function adminUpdateDistrict(req: Request, res: Response): Promise<void> {
-  if (req.body.state) {
-    const st = await State.findById(req.body.state).lean();
+  const { name, slug, state, translations, isActive } = req.body;
+  if (state) {
+    const st = await State.findById(state).lean();
     if (!st) throw new AppError(400, 'Parent state does not exist');
   }
-  const updated = await District.findByIdAndUpdate(req.params.id, req.body, { new: true })
+  const updateData: Record<string, unknown> = { name, state, translations, isActive };
+  if (slug) updateData.slug = slugify(String(slug));
+  Object.keys(updateData).forEach((k) => updateData[k] === undefined && delete updateData[k]);
+
+  const updated = await District.findByIdAndUpdate(req.params.id, updateData, { new: true })
     .populate('state', 'name slug code');
   if (!updated) throw new AppError(404, 'District not found', 'NOT_FOUND');
   res.json({ success: true, data: updated });
 }
 
 export async function adminDeleteDistrict(req: Request, res: Response): Promise<void> {
-  await District.findByIdAndDelete(req.params.id);
+  const deleted = await District.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError(404, 'District not found', 'NOT_FOUND');
   res.json({ success: true, data: { deleted: true } });
 }
 
@@ -116,6 +137,9 @@ export async function adminListCities(req: Request, res: Response): Promise<void
 
 export async function adminCreateCity(req: Request, res: Response): Promise<void> {
   const { name, state, district, isActive } = req.body;
+  if (!name || !state || !district) {
+    throw new AppError(400, 'City name, state, and district are required');
+  }
   const dist = await District.findById(district).lean();
   if (!dist || String(dist.state) !== String(state)) {
     throw new AppError(400, 'District must belong to the selected state');
@@ -131,13 +155,25 @@ export async function adminCreateCity(req: Request, res: Response): Promise<void
 }
 
 export async function adminUpdateCity(req: Request, res: Response): Promise<void> {
-  const updated = await City.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  const { name, slug, state, district, isActive } = req.body;
+  if (state && district) {
+    const dist = await District.findById(district).lean();
+    if (!dist || String(dist.state) !== String(state)) {
+      throw new AppError(400, 'District must belong to the selected state');
+    }
+  }
+  const updateData: Record<string, unknown> = { name, state, district, isActive };
+  if (slug) updateData.slug = slugify(String(slug));
+  Object.keys(updateData).forEach((k) => updateData[k] === undefined && delete updateData[k]);
+
+  const updated = await City.findByIdAndUpdate(req.params.id, updateData, { new: true });
   if (!updated) throw new AppError(404, 'City not found', 'NOT_FOUND');
   res.json({ success: true, data: updated });
 }
 
 export async function adminDeleteCity(req: Request, res: Response): Promise<void> {
-  await City.findByIdAndDelete(req.params.id);
+  const deleted = await City.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError(404, 'City not found', 'NOT_FOUND');
   res.json({ success: true, data: { deleted: true } });
 }
 
@@ -152,26 +188,74 @@ export async function adminListVenues(_req: Request, res: Response): Promise<voi
 }
 
 export async function adminCreateVenue(req: Request, res: Response): Promise<void> {
-  const { state, district, name } = req.body;
+  const { state, district, city, name, address, latitude, longitude, googleMapsUrl, capacityNote, isActive } =
+    req.body;
+  if (!name || !state || !district) {
+    throw new AppError(400, 'Venue name, state, and district are required');
+  }
   const dist = await District.findById(district).lean();
   if (!dist || String(dist.state) !== String(state)) {
     throw new AppError(400, 'District must belong to the selected state');
   }
   const venue = await Venue.create({
-    ...req.body,
+    name,
     slug: slugify(req.body.slug || `${name}-${Date.now()}`),
+    state,
+    district,
+    city: city || undefined,
+    address,
+    latitude,
+    longitude,
+    googleMapsUrl,
+    capacityNote,
+    isActive: isActive ?? true,
   });
   res.status(201).json({ success: true, data: venue });
 }
 
 export async function adminUpdateVenue(req: Request, res: Response): Promise<void> {
-  const updated = await Venue.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  const {
+    name,
+    slug,
+    state,
+    district,
+    city,
+    address,
+    latitude,
+    longitude,
+    googleMapsUrl,
+    capacityNote,
+    isActive,
+  } = req.body;
+  if (state && district) {
+    const dist = await District.findById(district).lean();
+    if (!dist || String(dist.state) !== String(state)) {
+      throw new AppError(400, 'District must belong to the selected state');
+    }
+  }
+  const updateData: Record<string, unknown> = {
+    name,
+    state,
+    district,
+    city: city || undefined,
+    address,
+    latitude,
+    longitude,
+    googleMapsUrl,
+    capacityNote,
+    isActive,
+  };
+  if (slug) updateData.slug = slugify(String(slug));
+  Object.keys(updateData).forEach((k) => updateData[k] === undefined && delete updateData[k]);
+
+  const updated = await Venue.findByIdAndUpdate(req.params.id, updateData, { new: true });
   if (!updated) throw new AppError(404, 'Venue not found', 'NOT_FOUND');
   res.json({ success: true, data: updated });
 }
 
 export async function adminDeleteVenue(req: Request, res: Response): Promise<void> {
-  await Venue.findByIdAndDelete(req.params.id);
+  const deleted = await Venue.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError(404, 'Venue not found', 'NOT_FOUND');
   res.json({ success: true, data: { deleted: true } });
 }
 
@@ -181,9 +265,14 @@ export async function adminListCategories(_req: Request, res: Response): Promise
 }
 
 export async function adminCreateCategory(req: Request, res: Response): Promise<void> {
+  const { name, slug, description, translations, isActive } = req.body;
+  if (!name) throw new AppError(400, 'Category name is required');
   const cat = await EventCategory.create({
-    ...req.body,
-    slug: slugify(req.body.slug || req.body.name),
+    name,
+    slug: slugify(slug || name),
+    description,
+    translations,
+    isActive: isActive ?? true,
   });
   res.status(201).json({ success: true, data: cat });
 }
@@ -291,9 +380,13 @@ export async function adminUploadMedia(req: Request, res: Response): Promise<voi
   }
 
   if (req.body.url) {
+    const rawUrl = String(req.body.url).trim();
+    if (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('/')) {
+      throw new AppError(400, 'Media URL must start with http://, https://, or /', 'INVALID_URL');
+    }
     const created = await Media.create({
       title: req.body.title || 'External Media',
-      url: req.body.url,
+      url: rawUrl,
       storage: 'external',
       folder: req.body.folder || 'general',
       mimeType: req.body.mimeType || 'text/html',
@@ -310,7 +403,26 @@ export async function adminUploadMedia(req: Request, res: Response): Promise<voi
 }
 
 export async function adminDeleteMedia(req: Request, res: Response): Promise<void> {
-  await Media.findByIdAndDelete(req.params.id);
+  const existing = await Media.findByIdAndDelete(req.params.id);
+  if (!existing) throw new AppError(404, 'Media item not found', 'NOT_FOUND');
+
+  await deleteStoredFile({
+    storage: existing.storage,
+    url: existing.url,
+    publicId: existing.publicId,
+  });
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'media.delete',
+    entityType: 'Media',
+    entityId: String(existing._id),
+    summary: `Deleted media asset "${existing.title}"`,
+  });
+
   res.json({ success: true, data: { deleted: true } });
 }
 
@@ -320,20 +432,20 @@ export async function adminListPages(_req: Request, res: Response): Promise<void
 }
 
 export async function adminCreatePage(req: Request, res: Response): Promise<void> {
+  const input = pageUpsertSchema.parse(req.body);
   const page = await Page.create({
-    ...req.body,
-    slug: slugify(req.body.slug || req.body.title),
+    ...input,
+    slug: slugify(input.slug || input.title),
     updatedBy: req.user!.id,
   });
   res.status(201).json({ success: true, data: page });
 }
 
 export async function adminUpdatePage(req: Request, res: Response): Promise<void> {
-  const updated = await Page.findByIdAndUpdate(
-    req.params.id,
-    { ...req.body, updatedBy: req.user!.id },
-    { new: true },
-  );
+  const input = pageUpsertSchema.partial().parse(req.body);
+  const updateData: Record<string, unknown> = { ...input, updatedBy: req.user!.id };
+  if (input.slug) updateData.slug = slugify(input.slug);
+  const updated = await Page.findByIdAndUpdate(req.params.id, updateData, { new: true });
   if (!updated) throw new AppError(404, 'Page not found', 'NOT_FOUND');
   res.json({ success: true, data: updated });
 }
@@ -393,18 +505,21 @@ export async function adminListFaqs(_req: Request, res: Response): Promise<void>
 }
 
 export async function adminCreateFaq(req: Request, res: Response): Promise<void> {
-  const faq = await FAQ.create(req.body);
+  const input = faqUpsertSchema.parse(req.body);
+  const faq = await FAQ.create(input);
   res.status(201).json({ success: true, data: faq });
 }
 
 export async function adminUpdateFaq(req: Request, res: Response): Promise<void> {
-  const updated = await FAQ.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  const input = faqUpsertSchema.partial().parse(req.body);
+  const updated = await FAQ.findByIdAndUpdate(req.params.id, input, { new: true });
   if (!updated) throw new AppError(404, 'FAQ not found', 'NOT_FOUND');
   res.json({ success: true, data: updated });
 }
 
 export async function adminDeleteFaq(req: Request, res: Response): Promise<void> {
-  await FAQ.findByIdAndDelete(req.params.id);
+  const deleted = await FAQ.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError(404, 'FAQ not found', 'NOT_FOUND');
   res.json({ success: true, data: { deleted: true } });
 }
 
@@ -484,9 +599,10 @@ export async function adminListEnquiries(_req: Request, res: Response): Promise<
 }
 
 export async function adminUpdateEnquiry(req: Request, res: Response): Promise<void> {
+  const input = enquiryUpdateSchema.parse(req.body);
   const updated = await ContactEnquiry.findByIdAndUpdate(
     req.params.id,
-    { status: req.body.status, adminNotes: req.body.adminNotes, reviewedBy: req.user!.id },
+    { status: input.status, adminNotes: input.adminNotes, reviewedBy: req.user!.id },
     { new: true },
   );
   if (!updated) throw new AppError(404, 'Enquiry not found', 'NOT_FOUND');
@@ -549,20 +665,24 @@ export async function adminCreateUser(req: Request, res: Response): Promise<void
 }
 
 export async function adminUpdateUser(req: Request, res: Response): Promise<void> {
+  const input = userUpdateSchema.parse(req.body);
   const updatePayload: Record<string, unknown> = {
-    name: req.body.name,
-    isActive: req.body.isActive,
-    assignedStates: req.body.assignedStates,
-    assignedDistricts: req.body.assignedDistricts,
-    assignedEvents: req.body.assignedEvents,
+    name: input.name,
+    isActive: input.isActive,
+    assignedStates: input.assignedStates,
+    assignedDistricts: input.assignedDistricts,
+    assignedEvents: input.assignedEvents,
   };
-  if (req.body.roleSlug) {
-    const role = await Role.findOne({ slug: req.body.roleSlug }).lean();
+  if (input.roleSlug) {
+    const role = await Role.findOne({ slug: input.roleSlug }).lean();
     if (!role) throw new AppError(400, 'Invalid role');
     updatePayload.role = role._id;
   }
-  if (req.body.password) {
-    updatePayload.passwordHash = await bcrypt.hash(String(req.body.password), 12);
+  if (input.password) {
+    updatePayload.passwordHash = await bcrypt.hash(input.password, 12);
+  }
+  if (input.password || input.isActive === false) {
+    updatePayload.refreshTokens = [];
   }
 
   Object.keys(updatePayload).forEach(
@@ -641,9 +761,37 @@ export async function adminGetSettings(_req: Request, res: Response): Promise<vo
 }
 
 export async function adminUpdateSettings(req: Request, res: Response): Promise<void> {
+  const allowedKeys = [
+    'siteName',
+    'tagline',
+    'logoUrl',
+    'faviconUrl',
+    'primaryColor',
+    'secondaryColor',
+    'accentColor',
+    'contactEmail',
+    'contactPhone',
+    'whatsappNumber',
+    'address',
+    'footerDescription',
+    'copyrightText',
+    'socialLinks',
+    'announcementBanner',
+    'maintenanceMode',
+    'maintenanceMessage',
+    'defaultSeo',
+  ] as const;
+
+  const safeUpdate: Record<string, unknown> = {};
+  for (const key of allowedKeys) {
+    if (req.body[key] !== undefined) {
+      safeUpdate[key] = req.body[key];
+    }
+  }
+
   const updated = await Setting.findOneAndUpdate(
     { key: 'global' },
-    req.body,
+    { $set: safeUpdate },
     { new: true, upsert: true },
   );
 

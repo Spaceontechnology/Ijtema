@@ -227,3 +227,63 @@ export const userCreateSchema = z.object({
   assignedEvents: z.array(z.string()).default([]),
   isActive: z.boolean().default(true),
 });
+
+export const userUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().email().optional(),
+  password: z.string().min(8, 'Password must be at least 8 characters').optional().or(z.literal('')),
+  roleSlug: z.enum(ROLE_SLUGS).optional(),
+  assignedStates: z.array(z.string()).optional(),
+  assignedDistricts: z.array(z.string()).optional(),
+  assignedEvents: z.array(z.string()).optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const faqUpsertSchema = z.object({
+  question: z.string().trim().min(5).max(300),
+  answer: z.string().trim().min(5).max(4000),
+  category: z.string().trim().min(2).max(80).default('General'),
+  order: z.coerce.number().int().min(0).max(1000).default(0),
+  isPublished: z.boolean().default(true),
+  translations: z
+    .record(
+      z.object({
+        question: z.string().max(300).optional(),
+        answer: z.string().max(4000).optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const pageUpsertSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9-]+$/, 'Slug may only contain lowercase letters, numbers, and hyphens')
+    .optional()
+    .or(z.literal('')),
+  summary: z.string().trim().max(500).optional().or(z.literal('')),
+  content: z.string().trim().min(5).max(50000),
+  isPublished: z.boolean().default(true),
+  seo: z
+    .object({
+      metaTitle: z.string().max(120).optional().or(z.literal('')),
+      metaDescription: z.string().max(320).optional().or(z.literal('')),
+    })
+    .optional(),
+  translations: z
+    .record(
+      z.object({
+        title: z.string().max(200).optional(),
+        summary: z.string().max(500).optional(),
+        content: z.string().max(50000).optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const enquiryUpdateSchema = z.object({
+  status: z.enum(['new', 'in_review', 'resolved']),
+  adminNotes: z.string().trim().max(2000).optional().or(z.literal('')),
+});
