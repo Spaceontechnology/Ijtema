@@ -85,6 +85,19 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   }, [location.pathname, location.search]);
 
   useEffect(() => {
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        target.scrollIntoView();
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 24);
     };
