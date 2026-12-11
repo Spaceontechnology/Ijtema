@@ -30,6 +30,7 @@ import {
   State,
   User,
   Venue,
+  type IRole,
 } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
 import { recordActivityLog } from '../utils/audit.js';
@@ -621,12 +622,29 @@ export async function adminMarkNotificationsRead(_req: Request, res: Response): 
 
 export async function adminListUsers(_req: Request, res: Response): Promise<void> {
   const users = await User.find()
-    .populate('role', 'name slug')
+    .populate('role', 'name slug permissionCodes')
     .populate('assignedStates', 'name slug code')
     .populate('assignedDistricts', 'name slug')
     .sort({ createdAt: -1 })
     .lean();
   res.json({ success: true, data: users });
+}
+
+async function assertAnotherActiveSuperAdminExists(excludeUserId: string): Promise<void> {
+  const superAdminRole = await Role.findOne({ slug: 'super_admin' }).lean();
+  if (!superAdminRole) return;
+  const remaining = await User.countDocuments({
+    _id: { $ne: excludeUserId },
+    role: superAdminRole._id,
+    isActive: true,
+  });
+  if (remaining === 0) {
+    throw new AppError(
+      400,
+      'Cannot remove or deactivate the last active Super Admin account',
+      'CANNOT_DELETE_LAST_SUPER_ADMIN',
+    );
+  }
 }
 
 export async function adminCreateUser(req: Request, res: Response): Promise<void> {
@@ -658,7 +676,7 @@ export async function adminCreateUser(req: Request, res: Response): Promise<void
   });
 
   const populated = await User.findById(user._id)
-    .populate('role', 'name slug')
+    .populate('role', 'name slug permissionCodes')
     .populate('assignedStates', 'name slug')
     .populate('assignedDistricts', 'name slug');
   res.status(201).json({ success: true, data: populated });
@@ -666,6 +684,12 @@ export async function adminCreateUser(req: Request, res: Response): Promise<void
 
 export async function adminUpdateUser(req: Request, res: Response): Promise<void> {
   const input = userUpdateSchema.parse(req.body);
+  const existing = await User.findById(req.params.id).populate('role', 'name slug permissionCodes');
+  if (!existing) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+  const currentRole = existing.role as unknown as IRole | undefined;
+  let nextRoleSlug = currentRole?.slug;
+
   const updatePayload: Record<string, unknown> = {
     name: input.name,
     isActive: input.isActive,
@@ -673,11 +697,35 @@ export async function adminUpdateUser(req: Request, res: Response): Promise<void
     assignedDistricts: input.assignedDistricts,
     assignedEvents: input.assignedEvents,
   };
+
+  if (String(existing._id) === req.user!.id && input.isActive === false) {
+    throw new AppError(400, 'You cannot deactivate your own account', 'CANNOT_DEACTIVATE_SELF');
+  }
+
   if (input.roleSlug) {
     const role = await Role.findOne({ slug: input.roleSlug }).lean();
     if (!role) throw new AppError(400, 'Invalid role');
     updatePayload.role = role._id;
+    nextRoleSlug = role.slug;
   }
+
+  if (
+    currentRole?.slug === 'super_admin' &&
+    existing.isActive &&
+    (nextRoleSlug !== 'super_admin' || input.isActive === false)
+  ) {
+    await assertAnotherActiveSuperAdminExists(String(existing._id));
+  }
+
+  if (input.revokedPermissions !== undefined) {
+    if (nextRoleSlug === 'super_admin' && input.revokedPermissions.length > 0) {
+      throw new AppError(400, 'Super Admin permissions cannot be restricted');
+    }
+    updatePayload.revokedPermissions = [...new Set(input.revokedPermissions)];
+  } else if (nextRoleSlug === 'super_admin') {
+    updatePayload.revokedPermissions = [];
+  }
+
   if (input.password) {
     updatePayload.passwordHash = await bcrypt.hash(input.password, 12);
   }
@@ -690,7 +738,7 @@ export async function adminUpdateUser(req: Request, res: Response): Promise<void
   );
 
   const updated = await User.findByIdAndUpdate(req.params.id, updatePayload, { new: true })
-    .populate('role', 'name slug')
+    .populate('role', 'name slug permissionCodes')
     .populate('assignedStates', 'name slug')
     .populate('assignedDistricts', 'name slug');
   if (!updated) throw new AppError(404, 'User not found', 'NOT_FOUND');
@@ -707,6 +755,35 @@ export async function adminUpdateUser(req: Request, res: Response): Promise<void
   });
 
   res.json({ success: true, data: updated });
+}
+
+export async function adminDeleteUser(req: Request, res: Response): Promise<void> {
+  if (String(req.params.id) === req.user!.id) {
+    throw new AppError(400, 'You cannot remove your own account', 'CANNOT_DELETE_SELF');
+  }
+
+  const existing = await User.findById(req.params.id).populate('role', 'name slug').lean();
+  if (!existing) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+  const role = existing.role as unknown as IRole | undefined;
+  if (role?.slug === 'super_admin' && existing.isActive) {
+    await assertAnotherActiveSuperAdminExists(String(existing._id));
+  }
+
+  await User.findByIdAndDelete(req.params.id);
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'user.delete',
+    entityType: 'User',
+    entityId: String(existing._id),
+    summary: `Removed admin user ${existing.name} (${existing.email})`,
+  });
+
+  res.json({ success: true, data: { deleted: true } });
 }
 
 export async function adminListRoles(_req: Request, res: Response): Promise<void> {

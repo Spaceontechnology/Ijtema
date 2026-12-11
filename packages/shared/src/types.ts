@@ -3,6 +3,7 @@ import type {
   FacilityKey,
   LifecycleStatus,
   OverrideStatus,
+  PermissionCode,
   PublicationStatus,
   RoleSlug,
   SessionCategory,
@@ -267,7 +268,9 @@ export interface UserSummaryDTO {
     name: string;
     slug: RoleSlug;
     permissions: string[];
+    permissionCodes?: string[];
   };
+  revokedPermissions?: PermissionCode[];
   assignedStates: StateDTO[];
   assignedDistricts: DistrictDTO[];
   assignedEvents: string[];

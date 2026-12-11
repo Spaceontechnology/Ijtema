@@ -17,6 +17,7 @@ export interface IUser extends Document {
   assignedEvents: Types.ObjectId[];
   isActive: boolean;
   twoFactorEnabled: boolean;
+  revokedPermissions: string[];
   lastLoginAt?: Date;
   resetPasswordTokenHash?: string;
   resetPasswordExpiresAt?: Date;
@@ -34,6 +35,7 @@ const userSchema = new Schema<IUser>(
     assignedEvents: [{ type: Schema.Types.ObjectId, ref: 'IjtemaEvent' }],
     isActive: { type: Boolean, default: true },
     twoFactorEnabled: { type: Boolean, default: false },
+    revokedPermissions: [{ type: String, trim: true }],
     lastLoginAt: { type: Date },
     resetPasswordTokenHash: { type: String, select: false },
     resetPasswordExpiresAt: { type: Date, select: false },

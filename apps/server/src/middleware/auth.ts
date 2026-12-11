@@ -25,6 +25,18 @@ declare global {
   }
 }
 
+export function resolveEffectivePermissions(
+  roleSlug: RoleSlug,
+  rolePermissions: string[] = [],
+  revokedPermissions: string[] = [],
+): string[] {
+  if (roleSlug === 'super_admin') {
+    return rolePermissions;
+  }
+  const revokedSet = new Set(revokedPermissions);
+  return rolePermissions.filter((code) => !revokedSet.has(code));
+}
+
 export async function authenticate(
   req: Request,
   _res: Response,
@@ -71,7 +83,11 @@ export async function authenticate(
     email: userDoc.email,
     roleSlug: role.slug,
     roleName: role.name,
-    permissions: role.permissionCodes ?? [],
+    permissions: resolveEffectivePermissions(
+      role.slug,
+      role.permissionCodes ?? [],
+      userDoc.revokedPermissions ?? [],
+    ),
     assignedStates: (userDoc.assignedStates ?? []).map(String),
     assignedDistricts: (userDoc.assignedDistricts ?? []).map(String),
     assignedEvents: (userDoc.assignedEvents ?? []).map(String),

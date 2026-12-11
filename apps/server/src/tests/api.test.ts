@@ -208,4 +208,76 @@ describe('Ijtema India REST API', () => {
     expect(badMedia.status).toBe(400);
     expect(badMedia.body.code).toBe('INVALID_URL');
   });
+
+  it('allows super admin to revoke individual user permissions and remove users while blocking self-delete', async () => {
+    const adminLogin = await request(app).post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(adminLogin.status).toBe(200);
+    const superToken = adminLogin.body.data.accessToken;
+    const superUserId = adminLogin.body.data.user._id;
+
+    // Self-deletion is blocked
+    const selfDelete = await request(app)
+      .delete(`/api/v1/admin/users/${superUserId}`)
+      .set('Authorization', `Bearer ${superToken}`);
+    expect(selfDelete.status).toBe(400);
+    expect(selfDelete.body.code).toBe('CANNOT_DELETE_SELF');
+
+    const gujarat = await State.findOne({ slug: 'gujarat' });
+    const createdRes = await request(app)
+      .post('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({
+        name: 'Scoped Temp Editor',
+        email: 'temp.scoped@ijtemaindia.org',
+        password: 'TempPassword@2026!',
+        roleSlug: 'state_admin',
+        assignedStates: [String(gujarat!._id)],
+      });
+    expect(createdRes.status).toBe(201);
+    const createdUserId = createdRes.body.data._id;
+
+    // Revoke events:create permission from this specific user
+    const revokeRes = await request(app)
+      .patch(`/api/v1/admin/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ revokedPermissions: ['events:create'] });
+    expect(revokeRes.status).toBe(200);
+    expect(revokeRes.body.data.revokedPermissions).toContain('events:create');
+
+    const scopedLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'temp.scoped@ijtemaindia.org',
+      password: 'TempPassword@2026!',
+    });
+    expect(scopedLogin.status).toBe(200);
+    expect(scopedLogin.body.data.user.role.permissions).not.toContain('events:create');
+    expect(scopedLogin.body.data.user.role.permissions).toContain('events:read');
+
+    const scopedToken = scopedLogin.body.data.accessToken;
+    const readEventsRes = await request(app)
+      .get('/api/v1/admin/events')
+      .set('Authorization', `Bearer ${scopedToken}`);
+    expect(readEventsRes.status).toBe(200);
+
+    const blockedCreateRes = await request(app)
+      .post('/api/v1/admin/events')
+      .set('Authorization', `Bearer ${scopedToken}`)
+      .send({ title: 'Blocked Event Creation' });
+    expect(blockedCreateRes.status).toBe(403);
+
+    // Delete the user permanently
+    const deleteRes = await request(app)
+      .delete(`/api/v1/admin/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${superToken}`);
+    expect(deleteRes.status).toBe(200);
+    expect(deleteRes.body.data.deleted).toBe(true);
+
+    // Existing token is immediately rejected after removal
+    const afterDeleteRes = await request(app)
+      .get('/api/v1/admin/events')
+      .set('Authorization', `Bearer ${scopedToken}`);
+    expect(afterDeleteRes.status).toBe(401);
+  });
 });

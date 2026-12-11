@@ -1,9 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban, CheckCircle2, ShieldCheck, ShieldOff, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ROLE_SLUGS, type DistrictDTO, type PublicSettingsDTO, type StateDTO, type UserSummaryDTO } from '@ijtema/shared';
+import {
+  PERMISSIONS,
+  ROLE_SLUGS,
+  type DistrictDTO,
+  type PermissionCode,
+  type PublicSettingsDTO,
+  type RoleSlug,
+  type StateDTO,
+  type UserSummaryDTO,
+} from '@ijtema/shared';
 import { apiRequest } from '../services/adminApi';
+import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
-import { TableSkeleton } from '../components/AdminUI';
+import { ConfirmDialog, TableSkeleton } from '../components/AdminUI';
 
 export function EnquiriesAdminPage() {
   const qc = useQueryClient();
@@ -77,16 +88,35 @@ export function EnquiriesAdminPage() {
 export function UsersAdminPage() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.pushToast);
+  const currentUser = useAuthStore((s) => s.user);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [roleSlug, setRoleSlug] = useState<(typeof ROLE_SLUGS)[number]>('state_admin');
+  const [roleSlug, setRoleSlug] = useState<RoleSlug>('state_admin');
   const [assignedState, setAssignedState] = useState('');
   const [assignedDistrict, setAssignedDistrict] = useState('');
+
+  const [editingUser, setEditingUser] = useState<UserSummaryDTO | null>(null);
+  const [editRoleSlug, setEditRoleSlug] = useState<RoleSlug>('state_admin');
+  const [editIsActive, setEditIsActive] = useState(true);
+  const [editRevoked, setEditRevoked] = useState<PermissionCode[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<UserSummaryDTO | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ['admin-users'],
     queryFn: () => apiRequest<UserSummaryDTO[]>('/admin/users'),
+  });
+  const rolesQuery = useQuery({
+    queryKey: ['admin-roles'],
+    queryFn: () =>
+      apiRequest<{
+        roles: Array<{
+          _id: string;
+          name: string;
+          slug: RoleSlug;
+          permissionCodes: PermissionCode[];
+        }>;
+      }>('/admin/roles'),
   });
   const statesQuery = useQuery({
     queryKey: ['admin-states'],
@@ -96,6 +126,15 @@ export function UsersAdminPage() {
     queryKey: ['admin-districts'],
     queryFn: () => apiRequest<DistrictDTO[]>('/admin/districts'),
   });
+
+  useEffect(() => {
+    if (!editingUser) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditingUser(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editingUser]);
 
   const createMut = useMutation({
     mutationFn: () =>
@@ -120,11 +159,81 @@ export function UsersAdminPage() {
     onError: (err) => pushToast({ title: 'Error', description: (err as Error).message, variant: 'error' }),
   });
 
+  const updateAccessMut = useMutation({
+    mutationFn: ({
+      id,
+      nextRoleSlug,
+      isActive,
+      revokedPermissions,
+    }: {
+      id: string;
+      nextRoleSlug: RoleSlug;
+      isActive: boolean;
+      revokedPermissions: PermissionCode[];
+    }) =>
+      apiRequest(`/admin/users/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          roleSlug: nextRoleSlug,
+          isActive,
+          revokedPermissions: nextRoleSlug === 'super_admin' ? [] : revokedPermissions,
+        }),
+      }),
+    onSuccess: () => {
+      setEditingUser(null);
+      pushToast({ title: 'User permissions updated', variant: 'success' });
+      void qc.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err) => pushToast({ title: 'Update failed', description: (err as Error).message, variant: 'error' }),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/admin/users/${id}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      pushToast({ title: 'Admin user removed', variant: 'success' });
+      void qc.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      pushToast({ title: 'Remove failed', description: (err as Error).message, variant: 'error' });
+    },
+  });
+
+  const rolesList = rolesQuery.data?.data?.roles ?? [];
+  const rolePermissionsFor = (slug: RoleSlug, fallback?: string[]): PermissionCode[] => {
+    const matched = rolesList.find((r) => r.slug === slug);
+    if (matched) return matched.permissionCodes;
+    if (fallback?.length) return fallback as PermissionCode[];
+    return slug === 'super_admin' ? [...PERMISSIONS] : [];
+  };
+
+  const openAccessEditor = (u: UserSummaryDTO) => {
+    setEditingUser(u);
+    setEditRoleSlug(u.role.slug);
+    setEditIsActive(u.isActive);
+    setEditRevoked((u.revokedPermissions ?? []) as PermissionCode[]);
+  };
+
   if (usersQuery.isLoading) return <TableSkeleton />;
+
+  const editingRolePerms = rolePermissionsFor(
+    editRoleSlug,
+    editingUser?.role.slug === editRoleSlug ? editingUser.role.permissionCodes : undefined,
+  );
+  const editingIsSelf = Boolean(editingUser && currentUser && editingUser._id === currentUser._id);
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Users & Scope Assignments</h1>
+      <div>
+        <h1 className="text-2xl font-bold text-[#111827]">Users &amp; Access Permissions</h1>
+        <p className="mt-1 text-sm text-[#475569]">
+          Create admin accounts, remove individual permissions per user, or remove users permanently.
+        </p>
+      </div>
 
       <form
         onSubmit={(e) => {
@@ -158,7 +267,7 @@ export function UsersAdminPage() {
         />
         <select
           value={roleSlug}
-          onChange={(e) => setRoleSlug(e.target.value as (typeof ROLE_SLUGS)[number])}
+          onChange={(e) => setRoleSlug(e.target.value as RoleSlug)}
           className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm capitalize"
         >
           {ROLE_SLUGS.map((r) => (
@@ -193,9 +302,10 @@ export function UsersAdminPage() {
         </select>
         <button
           type="submit"
-          className="min-h-[44px] rounded-xl bg-[#064E3B] px-5 text-sm font-semibold text-white sm:w-fit"
+          disabled={createMut.isPending}
+          className="min-h-[44px] rounded-xl bg-[#064E3B] px-5 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60 sm:w-fit"
         >
-          Create Admin User
+          {createMut.isPending ? 'Creating...' : 'Create Admin User'}
         </button>
       </form>
 
@@ -203,29 +313,282 @@ export function UsersAdminPage() {
         <table className="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
           <thead className="bg-[#F8FAF9] text-xs font-bold uppercase text-[#475569]">
             <tr>
-              <th className="px-4 py-3">Name & Email</th>
-              <th className="px-4 py-3">Role</th>
+              <th className="px-4 py-3">Name &amp; Email</th>
+              <th className="px-4 py-3">Role &amp; Status</th>
               <th className="px-4 py-3">Scope</th>
+              <th className="px-4 py-3">Permissions</th>
+              <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E2E8F0]">
-            {(usersQuery.data?.data ?? []).map((u) => (
-              <tr key={u._id}>
-                <td className="px-4 py-3">
-                  <p className="font-semibold">{u.name}</p>
-                  <p className="text-xs text-[#475569]">{u.email}</p>
-                </td>
-                <td className="px-4 py-3 font-semibold text-[#064E3B]">{u.role.name}</td>
-                <td className="px-4 py-3 text-xs text-[#475569]">
-                  {u.assignedStates?.map((s) => s.name).join(', ') ||
-                    u.assignedDistricts?.map((d) => d.name).join(', ') ||
-                    'Global'}
-                </td>
-              </tr>
-            ))}
+            {(usersQuery.data?.data ?? []).map((u) => {
+              const isSelf = currentUser?._id === u._id;
+              const revokedCount = u.role.slug === 'super_admin' ? 0 : (u.revokedPermissions?.length ?? 0);
+              const basePermsCount = rolePermissionsFor(u.role.slug, u.role.permissionCodes).length;
+
+              return (
+                <tr key={u._id}>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-[#111827]">{u.name}</p>
+                      {isSelf && (
+                        <span className="rounded-md bg-[#E8F5EC] px-2 py-0.5 text-xs font-semibold text-[#064E3B]">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#475569]">{u.email}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="font-semibold text-[#064E3B]">{u.role.name}</p>
+                    <div className="mt-1">
+                      {u.isActive ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F5EC] px-2 py-0.5 text-xs font-semibold text-[#064E3B]">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Active
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF2F2] px-2 py-0.5 text-xs font-semibold text-[#B91C1C]">
+                          <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                          Disabled
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[#475569]">
+                    {u.assignedStates?.map((s) => s.name).join(', ') ||
+                      u.assignedDistricts?.map((d) => d.name).join(', ') ||
+                      'Global'}
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {revokedCount > 0 ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FEF2F2] px-2.5 py-1 font-semibold text-[#B91C1C]">
+                        <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        {revokedCount} removed ({Math.max(0, basePermsCount - revokedCount)} active)
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#F8FAF9] px-2.5 py-1 font-semibold text-[#475569]">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#064E3B]" aria-hidden="true" />
+                        Full role ({basePermsCount})
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openAccessEditor(u)}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#111827] hover:bg-[#F8FAF9]"
+                      >
+                        <ShieldOff className="h-3.5 w-3.5 text-[#064E3B]" aria-hidden="true" />
+                        <span>Permissions</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSelf}
+                        title={isSelf ? 'You cannot remove your own account' : `Remove ${u.name}`}
+                        onClick={() => setDeleteTarget(u)}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-semibold text-[#B91C1C] hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+
+      {editingUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="user-access-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E8F0] bg-white p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+              <div>
+                <h2 id="user-access-dialog-title" className="text-lg font-bold text-[#111827]">
+                  Manage Permissions: {editingUser.name}
+                </h2>
+                <p className="text-xs text-[#475569]">{editingUser.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                aria-label="Close permissions dialog"
+                className="min-h-[44px] min-w-[44px] rounded-xl p-2 text-[#475569] hover:bg-[#F8FAF9]"
+              >
+                <X className="mx-auto h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="edit-user-role" className="mb-1 block text-xs font-bold uppercase text-[#475569]">
+                    Assigned Role
+                  </label>
+                  <select
+                    id="edit-user-role"
+                    value={editRoleSlug}
+                    onChange={(e) => {
+                      const nextSlug = e.target.value as RoleSlug;
+                      const nextBase = rolePermissionsFor(nextSlug);
+                      setEditRoleSlug(nextSlug);
+                      setEditRevoked((prev) =>
+                        nextSlug === 'super_admin'
+                          ? []
+                          : prev.filter((code) => nextBase.includes(code)),
+                      );
+                    }}
+                    className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm capitalize"
+                  >
+                    {ROLE_SLUGS.map((r) => (
+                      <option key={r} value={r}>
+                        {r.replace('_', ' ')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <span className="mb-1 block text-xs font-bold uppercase text-[#475569]">
+                    Account Status
+                  </span>
+                  <label className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm font-semibold text-[#111827]">
+                    <input
+                      type="checkbox"
+                      checked={editIsActive}
+                      disabled={editingIsSelf}
+                      onChange={(e) => setEditIsActive(e.target.checked)}
+                    />
+                    <span>{editIsActive ? 'Active (can sign in)' : 'Disabled (access blocked)'}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#111827]">User Permission Overrides</h3>
+                    <p className="text-xs text-[#475569]">
+                      Uncheck any permission to remove it specifically from this user.
+                    </p>
+                  </div>
+                  {editRoleSlug !== 'super_admin' && editingRolePerms.length > 0 && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditRevoked([])}
+                        className="min-h-[38px] rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#064E3B] hover:bg-[#F8FAF9]"
+                      >
+                        Restore All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditRevoked([...editingRolePerms])}
+                        className="min-h-[38px] rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-semibold text-[#B91C1C] hover:bg-red-100"
+                      >
+                        Remove All
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {editRoleSlug === 'super_admin' ? (
+                  <p className="rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3 text-xs font-medium text-[#475569]">
+                    Super Admin retains all permissions across the system and cannot have individual permissions removed. Change the user&apos;s role first to restrict permissions.
+                  </p>
+                ) : editingRolePerms.length === 0 ? (
+                  <p className="rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3 text-xs font-medium text-[#475569]">
+                    This role currently has no permissions enabled in Roles and Permissions.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {editingRolePerms.map((code) => {
+                      const allowed = !editRevoked.includes(code);
+                      return (
+                        <label
+                          key={code}
+                          className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                            allowed
+                              ? 'border-[#E2E8F0] bg-white text-[#111827]'
+                              : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={allowed}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setEditRevoked((prev) => prev.filter((p) => p !== code));
+                                } else {
+                                  setEditRevoked((prev) =>
+                                    prev.includes(code) ? prev : [...prev, code],
+                                  );
+                                }
+                              }}
+                            />
+                            <span className="font-mono">{code}</span>
+                          </span>
+                          <span>{allowed ? 'Allowed' : 'Removed'}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2.5 border-t border-[#E2E8F0] pt-4">
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#475569] hover:text-[#111827]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={updateAccessMut.isPending}
+                onClick={() =>
+                  updateAccessMut.mutate({
+                    id: editingUser._id,
+                    nextRoleSlug: editRoleSlug,
+                    isActive: editIsActive,
+                    revokedPermissions: editRevoked,
+                  })
+                }
+                className="min-h-[44px] rounded-xl bg-[#064E3B] px-5 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60"
+              >
+                {updateAccessMut.isPending ? 'Saving...' : 'Save Permissions'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        destructive
+        title="Remove Admin User"
+        description={
+          deleteTarget
+            ? `Permanently remove ${deleteTarget.name} (${deleteTarget.email})? They will immediately lose all admin access.`
+            : ''
+        }
+        confirmLabel={deleteMut.isPending ? 'Removing...' : 'Remove User'}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteMut.mutate(deleteTarget._id);
+        }}
+      />
     </div>
   );
 }

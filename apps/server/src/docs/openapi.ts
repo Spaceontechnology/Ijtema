@@ -166,6 +166,10 @@ export const openApiSpec = {
       get: { summary: 'List admin users', security: bearerSecurity, responses: { '200': { description: 'OK' } } },
       post: { summary: 'Create admin user', security: bearerSecurity, responses: { '201': { description: 'Created' } } },
     },
+    '/admin/users/{id}': {
+      patch: { summary: 'Update admin user role, status, scope, or revoked permissions', security: bearerSecurity, responses: { '200': { description: 'Updated' } } },
+      delete: { summary: 'Remove admin user permanently', security: bearerSecurity, responses: { '200': { description: 'Deleted' } } },
+    },
     '/admin/roles': { get: { summary: 'List RBAC roles and permissions', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },
     '/admin/activity-logs': { get: { summary: 'List audit logs', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },
     '/admin/settings': {

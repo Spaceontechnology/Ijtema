@@ -3,6 +3,7 @@ import {
   ANNOUNCEMENT_TYPES,
   FACILITY_KEYS,
   OVERRIDE_STATUSES,
+  PERMISSIONS,
   PUBLICATION_STATUSES,
   ROLE_SLUGS,
   SESSION_CATEGORIES,
@@ -236,6 +237,7 @@ export const userUpdateSchema = z.object({
   assignedStates: z.array(z.string()).optional(),
   assignedDistricts: z.array(z.string()).optional(),
   assignedEvents: z.array(z.string()).optional(),
+  revokedPermissions: z.array(z.enum(PERMISSIONS)).optional(),
   isActive: z.boolean().optional(),
 });
 

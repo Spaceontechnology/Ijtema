@@ -113,6 +113,7 @@ adminRouter.post('/notifications/read-all', requirePermission('dashboard:view'),
 adminRouter.get('/users', requirePermission('users:manage'), asyncHandler(contentCtrl.adminListUsers));
 adminRouter.post('/users', requirePermission('users:manage'), asyncHandler(contentCtrl.adminCreateUser));
 adminRouter.patch('/users/:id', requirePermission('users:manage'), asyncHandler(contentCtrl.adminUpdateUser));
+adminRouter.delete('/users/:id', requirePermission('users:manage'), asyncHandler(contentCtrl.adminDeleteUser));
 
 adminRouter.get('/roles', requirePermission('roles:manage'), asyncHandler(contentCtrl.adminListRoles));
 adminRouter.patch('/roles/:id', requirePermission('roles:manage'), asyncHandler(contentCtrl.adminUpdateRole));

@@ -12,6 +12,7 @@ import { sendMail } from '../config/mailer.js';
 import { User, type IRole } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
 import { recordActivityLog } from '../utils/audit.js';
+import { resolveEffectivePermissions } from '../middleware/auth.js';
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -129,8 +130,13 @@ export async function login(req: Request, res: Response): Promise<void> {
           _id: String(role._id),
           name: role.name,
           slug: role.slug,
-          permissions: role.permissionCodes,
+          permissions: resolveEffectivePermissions(
+            role.slug,
+            role.permissionCodes,
+            user.revokedPermissions,
+          ),
         },
+        revokedPermissions: user.revokedPermissions ?? [],
         assignedStates: user.assignedStates,
         assignedDistricts: user.assignedDistricts,
         assignedEvents: user.assignedEvents,
@@ -218,8 +224,13 @@ export async function refresh(req: Request, res: Response): Promise<void> {
           _id: String(role._id),
           name: role.name,
           slug: role.slug,
-          permissions: role.permissionCodes,
+          permissions: resolveEffectivePermissions(
+            role.slug,
+            role.permissionCodes,
+            user.revokedPermissions,
+          ),
         },
+        revokedPermissions: user.revokedPermissions ?? [],
         assignedStates: user.assignedStates,
         assignedDistricts: user.assignedDistricts,
         assignedEvents: user.assignedEvents,
