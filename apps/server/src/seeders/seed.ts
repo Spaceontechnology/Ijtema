@@ -886,9 +886,10 @@ export async function ensureSeeded(force = false): Promise<void> {
       items: [
         { label: 'Home', href: '/', order: 1, isVisible: true },
         { label: 'All Ijtema', href: '/ijtema', order: 2, isVisible: true },
-        { label: 'States', href: '/states', order: 3, isVisible: true },
-        { label: 'Calendar', href: '/calendar', order: 4, isVisible: true },
+        { label: 'Calendar', href: '/calendar', order: 3, isVisible: true },
+        { label: 'Blog', href: '/blog', order: 4, isVisible: true },
         { label: 'Announcements', href: '/announcements', order: 5, isVisible: true },
+        { label: 'Contact', href: '/contact', order: 6, isVisible: true },
       ],
     },
     {

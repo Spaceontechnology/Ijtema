@@ -22,7 +22,7 @@ export function StateCard({ state }: { state: StateDTO }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap gap-2">
           {ongoing > 0 && (
-            <span className="rounded-md bg-red-50 px-2 py-0.5 font-semibold text-[#DC2626]">
+            <span className="rounded-md bg-red-50 px-2 py-0.5 font-semibold text-[#B91C1C]">
               {t('cards.ongoingCount', { count: ongoing })}
             </span>
           )}
@@ -30,7 +30,7 @@ export function StateCard({ state }: { state: StateDTO }) {
             {t('cards.upcomingCount', { count: upcoming })}
           </span>
         </div>
-        <span className="font-semibold text-[#047857]">{t('cards.viewEvents')}</span>
+        <span className="font-semibold text-[#064E3B]">{t('cards.viewEvents')}</span>
       </div>
     </Link>
   );
@@ -49,7 +49,7 @@ export function DistrictCard({ district }: { district: DistrictDTO }) {
     >
       <div>
         <div className="flex items-center gap-1.5 font-semibold text-[#111827]">
-          <MapPin className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+          <MapPin className="h-4 w-4 text-[#064E3B]" aria-hidden="true" />
           <span>{district.name}</span>
         </div>
         {stateName && <p className="mt-1 text-xs text-[#475569]">{stateName}</p>}
@@ -57,7 +57,7 @@ export function DistrictCard({ district }: { district: DistrictDTO }) {
       <div className="mt-3 flex items-center justify-between gap-2 text-xs">
         <div className="flex gap-2">
           {ongoing > 0 && (
-            <span className="rounded-md bg-red-50 px-2 py-0.5 font-semibold text-[#DC2626]">
+            <span className="rounded-md bg-red-50 px-2 py-0.5 font-semibold text-[#B91C1C]">
               {t('cards.ongoingCount', { count: ongoing })}
             </span>
           )}
@@ -65,7 +65,7 @@ export function DistrictCard({ district }: { district: DistrictDTO }) {
             {t('cards.upcomingCount', { count: upcoming })}
           </span>
         </div>
-        <span className="font-semibold text-[#047857]">{t('cards.viewEvents')}</span>
+        <span className="font-semibold text-[#064E3B]">{t('cards.viewEvents')}</span>
       </div>
     </Link>
   );

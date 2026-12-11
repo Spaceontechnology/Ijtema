@@ -1,4 +1,4 @@
-import { ArrowUpRight, Navigation } from 'lucide-react';
+import { ArrowRight, Calendar, MapPin, Navigation } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { IjtemaEventDTO } from '@ijtema/shared';
@@ -67,7 +67,7 @@ export function OngoingIjtemaCard({
 
       <div
         className={`flex min-w-0 flex-1 flex-col justify-between ${
-          isSpotlight ? 'p-5 sm:p-6 lg:p-7' : 'p-4 sm:p-6'
+          isSpotlight ? 'p-4 sm:p-6 lg:p-7' : 'p-3.5 sm:p-6'
         }`}
       >
         <div>
@@ -79,13 +79,13 @@ export function OngoingIjtemaCard({
             />
           </div>
 
-          <h3 className="mt-2.5 break-words text-xl font-bold leading-snug text-[#111827] sm:text-2xl">
+          <h3 className="mt-2 break-words text-lg font-bold leading-snug text-[#111827] sm:mt-2.5 sm:text-2xl">
             <Link to={eventUrl} className="hover:text-[#064E3B] hover:underline">
               {title}
             </Link>
           </h3>
 
-          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#475569]">
+          <p className="mt-1 line-clamp-1 text-sm leading-relaxed text-[#475569] sm:mt-1.5 sm:line-clamp-2">
             {summary}
           </p>
 
@@ -95,13 +95,13 @@ export function OngoingIjtemaCard({
             }`}
           >
             <p className="flex min-w-0 items-center gap-2">
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
+              <MapPin className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span className="truncate">
                 {districtName}, {stateName}
               </span>
             </p>
             <p className="flex min-w-0 items-center gap-2">
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
+              <Calendar className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span className="truncate">{live.istDateRangeLabel}</span>
             </p>
           </div>
@@ -124,21 +124,21 @@ export function OngoingIjtemaCard({
           </div>
         </div>
 
-        <div className="mt-5 flex flex-col gap-2.5 border-t border-[#E2E8F0] pt-4 sm:flex-row sm:items-center">
+        <div className="mt-4 flex flex-col gap-2 border-t border-[#E2E8F0] pt-3.5 sm:mt-5 sm:flex-row sm:items-center sm:gap-2.5 sm:pt-4">
           <Link
             to={`${eventUrl}?tab=programme`}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#064E3B] font-bold text-white hover:bg-[#047857] ${
+            className={`inline-flex min-h-[46px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#064E3B] font-bold text-white transition-[colors,transform] active:scale-[0.98] hover:bg-[#047857] sm:min-h-[48px] ${
               isSpotlight ? 'px-5 text-sm sm:text-base' : 'flex-1 px-3.5 text-sm'
             }`}
           >
             <span>{t('cards.viewLiveProgramme')}</span>
-            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>
           <a
             href={directionsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white font-semibold text-[#111827] hover:border-[#064E3B] hover:text-[#064E3B] ${
+            className={`inline-flex min-h-[46px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white font-semibold text-[#111827] transition-[colors,transform] active:scale-[0.98] hover:border-[#064E3B] hover:text-[#064E3B] sm:min-h-[48px] ${
               isSpotlight ? 'px-5 text-sm' : 'px-3.5 text-sm'
             }`}
           >

@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowRight, Clock, Landmark, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { IjtemaEventDTO } from '@ijtema/shared';
@@ -38,31 +38,31 @@ export function CompletedIjtemaCard({ event }: { event: IjtemaEventDTO }) {
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between p-6">
+      <div className="flex flex-1 flex-col justify-between p-3.5 sm:p-6">
         <div>
-          <h3 className="break-words text-xl font-bold leading-snug text-[#111827]">
+          <h3 className="break-words text-lg font-bold leading-snug text-[#111827] sm:text-xl">
             <Link to={eventUrl} className="hover:text-[#064E3B] hover:underline">
               {title}
             </Link>
           </h3>
 
-          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#475569]">
+          <p className="mt-1.5 line-clamp-1 text-sm leading-relaxed text-[#475569] sm:mt-2 sm:line-clamp-2">
             {summary}
           </p>
 
-          <ul className="mt-4 space-y-2 text-sm font-medium text-[#334155]">
+          <ul className="mt-3 space-y-1.5 text-sm font-medium text-[#334155] sm:mt-4 sm:space-y-2">
             <li className="flex items-center gap-2">
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
+              <MapPin className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span className="truncate">
                 {districtName}, {stateName}
               </span>
             </li>
             <li className="flex items-center gap-2">
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
+              <Landmark className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span className="truncate">{event.venueName}</span>
             </li>
             <li className="flex items-center gap-2">
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
+              <Clock className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span>
                 {event.computedStatus.totalDays}{' '}
                 {event.computedStatus.totalDays === 1 ? 'Day' : 'Days'} Archive
@@ -71,7 +71,7 @@ export function CompletedIjtemaCard({ event }: { event: IjtemaEventDTO }) {
           </ul>
         </div>
 
-        <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3.5 sm:mt-6 sm:pt-4">
           <div className="min-w-0">
             <span className="block text-xs font-medium text-[#475569]">Completed</span>
             <span className="block truncate text-base font-bold text-[#111827] sm:text-lg">
@@ -83,9 +83,9 @@ export function CompletedIjtemaCard({ event }: { event: IjtemaEventDTO }) {
             to={eventUrl}
             aria-label={`${t('cards.viewDetails')} - ${title}`}
             title={t('cards.viewDetails')}
-            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#111827] transition-colors hover:bg-[#064E3B] hover:text-white"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#111827] transition-[colors,transform] active:scale-95 hover:bg-[#064E3B] hover:text-white sm:h-12 sm:w-12"
           >
-            <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </Link>
         </div>
       </div>

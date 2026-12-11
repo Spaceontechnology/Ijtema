@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, Calendar, Compass, MapPin, Search, X } from 'lucide-react';
+import { Calendar, Compass, MapPin, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { StateDTO } from '@ijtema/shared';
 import { publicApi } from '../services/api';
@@ -162,31 +162,31 @@ export function EventFilters({
             </div>
           </div>
 
-          <div className="col-span-2 lg:col-span-1">
+          <div className="col-span-2 flex items-center gap-2 lg:col-span-1">
             <button
               type="submit"
-              className="inline-flex min-h-[46px] w-full shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-[#D8B979] px-5 text-sm font-bold text-[#052E23] transition-colors hover:bg-[#C9A96E] sm:min-h-[50px] sm:text-base lg:w-auto"
+              className="inline-flex min-h-[46px] flex-1 shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-[#D8B979] px-5 text-sm font-bold text-[#052E23] transition-colors hover:bg-[#C9A96E] sm:min-h-[50px] sm:text-base lg:w-auto lg:flex-none"
             >
               <span>{t('filters.searchBtn')}</span>
               <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#052E23] text-white">
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                <Search className="h-4 w-4" aria-hidden="true" />
               </span>
             </button>
+
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={onClear}
+                aria-label={t('filters.clearBtn')}
+                title={t('filters.clearBtn')}
+                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-sm font-semibold text-[#111827] hover:border-[#064E3B] hover:text-[#064E3B] sm:min-h-[50px]"
+              >
+                <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('filters.clearBtn')}</span>
+              </button>
+            )}
           </div>
         </div>
-
-        {hasFilters && (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={onClear}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#111827] hover:border-[#064E3B] hover:text-[#064E3B]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-              <span>{t('filters.clearBtn')}</span>
-            </button>
-          </div>
-        )}
       </form>
     );
   }

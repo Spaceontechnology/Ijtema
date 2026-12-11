@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowUpRight,
+  ArrowRight,
   Bell,
   BookOpen,
   Calendar,
@@ -15,7 +15,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { publicApi } from '../services/api';
-import { AnnouncementBanner } from '../components/AnnouncementBanner';
+import { buildEventPath } from '../utils/calendar';
+import { AnnouncementPopup } from '../components/AnnouncementPopup';
 import { BlogCard } from '../components/BlogCard';
 import { EventFilters, type FilterValues } from '../components/EventFilters';
 import { OngoingIjtemaCard } from '../components/OngoingIjtemaCard';
@@ -126,7 +127,7 @@ export function HomePage() {
     <div>
       {/* Atmospheric Architectural Hero + Contained Search Card */}
       {isVisible('hero') ? (
-        <section className="relative flex flex-col justify-between overflow-hidden bg-[#E5EAEF] pb-4 pt-[74px] text-[#111827] sm:min-h-[720px] sm:pb-12 sm:pt-36 lg:min-h-[820px] lg:pt-44">
+        <section className="relative flex flex-col justify-between overflow-hidden bg-[#E5EAEF] pb-4 pt-[66px] text-[#111827] sm:min-h-[720px] sm:pb-12 sm:pt-36 md:border-b md:border-[#CBD5E1]/70 lg:min-h-[820px] lg:pt-44">
           <picture className="pointer-events-none absolute inset-0 h-full w-full">
             <source
               media="(min-width: 768px)"
@@ -159,8 +160,8 @@ export function HomePage() {
               {ongoingEvents.length > 0 && (
                 <div className="mb-2.5 sm:mb-5">
                   <Link
-                    to={`/events/${ongoingEvents[0].slug}`}
-                    className="inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white/95 px-3 py-1 text-xs font-bold text-[#111827] shadow-sm hover:border-[#064E3B] sm:min-h-[44px] sm:gap-2.5 sm:px-4 sm:py-1.5 sm:text-sm"
+                    to={buildEventPath(ongoingEvents[0])}
+                    className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white/95 px-3 py-1.5 text-xs font-bold text-[#111827] shadow-sm hover:border-[#064E3B] sm:gap-2.5 sm:px-4 sm:text-sm"
                   >
                     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-bold text-[#B91C1C] sm:text-xs">
                       <span className="h-2 w-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
@@ -197,7 +198,7 @@ export function HomePage() {
                 >
                   <span className="truncate">{t('hero.primaryCta')}</span>
                   <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D8B979] text-[#052E23] sm:h-8 sm:w-8">
-                    <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+                    <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                   </span>
                 </Link>
                 <Link
@@ -255,74 +256,92 @@ export function HomePage() {
         <div className="h-[68px]" aria-hidden="true" />
       )}
 
-      <div className="mx-auto max-w-[1280px] space-y-7 px-4 py-6 sm:space-y-10 sm:px-6 sm:py-10">
-        {homeQuery.isLoading && <LoadingState />}
-        {homeQuery.isError && (
-          <ErrorState
-            message={(homeQuery.error as Error)?.message}
-            onRetry={() => void homeQuery.refetch()}
-          />
-        )}
+      {(homeQuery.isLoading || homeQuery.isError) && (
+        <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
+          {homeQuery.isLoading && <LoadingState />}
+          {homeQuery.isError && (
+            <ErrorState
+              message={(homeQuery.error as Error)?.message}
+              onRetry={() => void homeQuery.refetch()}
+            />
+          )}
+        </div>
+      )}
 
-        {data && (
-          <>
-            {/* Important Announcements */}
-            {isVisible('announcements') && announcements.length > 0 && (
-              <AnnouncementBanner compact announcements={announcements} />
-            )}
+      {data && (
+        <>
+          {isVisible('announcements') && announcements.length > 0 && (
+            <AnnouncementPopup announcements={announcements} />
+          )}
 
-            {/* Ongoing Gatherings */}
-            {isVisible('ongoing') && ongoingEvents.length > 0 && (
-              <section aria-labelledby="home-ongoing-heading" className="space-y-4">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <h2
-                      id="home-ongoing-heading"
-                      className="text-2xl font-bold text-[#111827]"
+          {/* Band 1: Live Ongoing Spotlight (#F8FAF9 Soft Off-White) */}
+          {isVisible('ongoing') && ongoingEvents.length > 0 && (
+            <div className="bg-[#F8FAF9] py-8 sm:py-10">
+              <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+                <section aria-labelledby="home-ongoing-heading" className="space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h2
+                          id="home-ongoing-heading"
+                          className="text-2xl font-bold text-[#111827] sm:text-[1.75rem]"
+                        >
+                          {isEnglish && sectionsMap.get('ongoing')?.title
+                            ? sectionsMap.get('ongoing')?.title
+                            : t('sections.ongoing')}
+                        </h2>
+                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-[#B91C1C]">
+                          <span className="h-2 w-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
+                          <span>{t('cards.liveNow')}</span>
+                        </span>
+                      </div>
+                      <p className="mt-1 text-base text-[#334155]">
+                        {t('sections.ongoingDesc')}
+                      </p>
+                    </div>
+                    <Link
+                      to="/ijtema?status=ongoing"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B]"
                     >
-                      {isEnglish && sectionsMap.get('ongoing')?.title
-                        ? sectionsMap.get('ongoing')?.title
-                        : t('sections.ongoing')}
-                    </h2>
-                    <p className="mt-1 text-base text-[#334155]">
-                      {t('sections.ongoingDesc')}
-                    </p>
+                      <span>{t('sections.viewAllOngoing')}</span>
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
                   </div>
-                  <Link
-                    to="/ijtema?status=ongoing"
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B]"
+
+                  <div
+                    className={
+                      ongoingEvents.length === 1
+                        ? 'grid grid-cols-1'
+                        : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
+                    }
                   >
-                    <span>{t('sections.viewAllOngoing')}</span>
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </div>
+                    {ongoingEvents.map((ev) => (
+                      <OngoingIjtemaCard
+                        key={ev._id}
+                        event={ev}
+                        layout={ongoingEvents.length === 1 ? 'spotlight' : 'vertical'}
+                      />
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
 
-                <div
-                  className={
-                    ongoingEvents.length === 1
-                      ? 'grid grid-cols-1'
-                      : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
-                  }
-                >
-                  {ongoingEvents.map((ev) => (
-                    <OngoingIjtemaCard
-                      key={ev._id}
-                      event={ev}
-                      layout={ongoingEvents.length === 1 ? 'spotlight' : 'vertical'}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Upcoming Gatherings */}
-            {isVisible('upcoming') && (
-              <section aria-labelledby="home-upcoming-heading" className="space-y-4">
+          {/* Band 2: Upcoming Gatherings (Crisp White Surface #FFFFFF) */}
+          {isVisible('upcoming') && (
+            <section
+              aria-labelledby="home-upcoming-heading"
+              className={`${
+                ongoingEvents.length > 0 ? 'border-y' : 'border-b'
+              } border-[#E2E8F0] bg-white py-9 sm:py-12`}
+            >
+              <div className="mx-auto max-w-[1280px] space-y-5 px-4 sm:px-6">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
                     <h2
                       id="home-upcoming-heading"
-                      className="text-2xl font-bold text-[#111827]"
+                      className="text-2xl font-bold text-[#111827] sm:text-[1.75rem]"
                     >
                       {isEnglish && sectionsMap.get('upcoming')?.title
                         ? sectionsMap.get('upcoming')?.title
@@ -334,7 +353,7 @@ export function HomePage() {
                   </div>
                   <Link
                     to="/ijtema?status=upcoming"
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B] hover:bg-white"
                   >
                     <span>{t('sections.viewAllUpcoming')}</span>
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -343,11 +362,11 @@ export function HomePage() {
 
                 {upcomingEvents.length > 0 ? (
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    {upcomingEvents.slice(0, 3).map((ev, idx) => (
+                    {upcomingEvents.slice(0, 3).map((ev) => (
                       <UpcomingIjtemaCard
                         key={ev._id}
                         event={ev}
-                        highlighted={idx === 1}
+                        highlighted={Boolean(ev.isFeatured)}
                       />
                     ))}
                   </div>
@@ -359,56 +378,78 @@ export function HomePage() {
                     onAction={() => navigate('/ijtema?status=completed')}
                   />
                 )}
-              </section>
-            )}
+              </div>
+            </section>
+          )}
 
-            {/* Quick Access Directory Cards */}
-            {isVisible('quick_access') && (
-              <section aria-labelledby="home-quick-heading" className="space-y-4">
-                <h2 id="home-quick-heading" className="text-2xl font-bold text-[#111827]">
-                  {t('sections.quickAccess')}
-                </h2>
+          {/* Band 3: Quick Access Directory (Asymmetric Editorial Split, Soft Sage #E8F5EC/70) */}
+          {isVisible('quick_access') && (
+            <section
+              aria-labelledby="home-quick-heading"
+              className="border-b border-[#D1E7D8] bg-[#E8F5EC]/70 py-9 sm:py-12"
+            >
+              <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-8">
+                <div className="lg:col-span-4">
+                  <h2 id="home-quick-heading" className="text-2xl font-bold text-[#111827] sm:text-[1.75rem]">
+                    {t('sections.quickAccess')}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[#334155] sm:text-base">
+                    {t('sections.browseStates')}, {t('nav.calendar').toLowerCase()}, {t('nav.announcements').toLowerCase()}, and travel preparation notes in one place.
+                  </p>
+                  <Link
+                    to="/states"
+                    className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#064E3B]/25 bg-white px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B]"
+                  >
+                    <span>{t('sections.browseStates')}</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:col-span-8">
                   {quickAccessLinks.map(({ to, title, desc, Icon }) => (
                     <Link
                       key={to}
                       to={to}
-                      className="flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 hover:border-[#064E3B]"
+                      className="flex min-h-[104px] flex-col items-start justify-between gap-2.5 rounded-2xl border border-[#CBD5E1]/90 bg-white p-3.5 shadow-sm transition-[colors,transform] active:scale-[0.98] hover:border-[#064E3B] sm:min-h-[76px] sm:flex-row sm:items-center sm:gap-3 sm:p-4"
                     >
-                      <span className="flex min-w-0 items-center gap-3.5">
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E8F5EC] text-[#064E3B]">
-                          <Icon className="h-6 w-6" aria-hidden="true" />
+                      <span className="flex w-full min-w-0 flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-3.5">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F5EC] text-[#064E3B] sm:h-12 sm:w-12">
+                          <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
                         </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-base font-bold text-[#111827]">
+                        <span className="w-full min-w-0">
+                          <span className="block truncate text-sm font-bold text-[#111827] sm:text-base">
                             {title}
                           </span>
-                          <span className="block truncate text-sm text-[#475569]">
+                          <span className="mt-0.5 block truncate text-xs text-[#475569] sm:mt-0 sm:text-sm">
                             {desc}
                           </span>
                         </span>
                       </span>
-                      <ChevronRight className="h-5 w-5 shrink-0 text-[#475569]" aria-hidden="true" />
+                      <ChevronRight className="hidden h-5 w-5 shrink-0 text-[#475569] sm:block" aria-hidden="true" />
                     </Link>
                   ))}
                 </div>
-              </section>
-            )}
+              </div>
+            </section>
+          )}
 
-            {/* Helpful Guides & Blog Cards (3-column clean editorial grid) */}
-            {isVisible('blogs') && blogs.length > 0 && (
-              <section aria-labelledby="home-blog-heading" className="space-y-4">
+          {/* Band 4: Helpful Guides & Blog Cards (Crisp Editorial White #FFFFFF) */}
+          {isVisible('blogs') && blogs.length > 0 && (
+            <section
+              aria-labelledby="home-blog-heading"
+              className="border-b border-[#E2E8F0] bg-white py-9 sm:py-12"
+            >
+              <div className="mx-auto max-w-[1280px] space-y-5 px-4 sm:px-6">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
-                    <h2 id="home-blog-heading" className="text-2xl font-bold text-[#111827]">
+                    <h2 id="home-blog-heading" className="text-2xl font-bold text-[#111827] sm:text-[1.75rem]">
                       {t('sections.blogTitle')}
                     </h2>
-                    <p className="mt-1 text-sm text-[#475569]">{t('sections.blogDesc')}</p>
+                    <p className="mt-1 text-sm text-[#475569] sm:text-base">{t('sections.blogDesc')}</p>
                   </div>
                   <Link
                     to="/blog"
-                    className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-[#064E3B] hover:underline"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-4 text-sm font-bold text-[#064E3B] hover:border-[#064E3B] hover:bg-white"
                   >
                     <span>{t('sections.viewAllBlogs')}</span>
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -420,16 +461,18 @@ export function HomePage() {
                     <BlogCard key={post._id} post={post} />
                   ))}
                 </div>
-              </section>
-            )}
+              </div>
+            </section>
+          )}
 
-            {/* Split Photo + Accordion FAQ Section (Equal Height & Width Columns) */}
-            {faqs.length > 0 && (
-              <section
-                aria-labelledby="home-faq-heading"
-                className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-stretch lg:gap-8"
-              >
-                <div className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
+          {/* Band 5: Split Photo + Accordion FAQ Section (#F3F7F4 Soft Mist leading into Footer) */}
+          {faqs.length > 0 && (
+            <section
+              aria-labelledby="home-faq-heading"
+              className="bg-[#F3F7F4] py-10 sm:py-14"
+            >
+              <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-2 lg:items-stretch lg:gap-8">
+                <div className="flex flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white">
                   <div className="relative aspect-[16/10] w-full overflow-hidden lg:aspect-auto lg:min-h-[240px] lg:flex-1">
                     <picture className="block h-full w-full">
                       <source srcSet="/images/faq-ijtema.webp" type="image/webp" />
@@ -492,7 +535,7 @@ export function HomePage() {
                           className={`rounded-2xl border transition-colors ${
                             isOpen
                               ? 'border-[#052E23] bg-[#052E23] text-white'
-                              : 'border-[#E2E8F0] bg-white hover:border-[#064E3B]/45'
+                              : 'border-[#CBD5E1] bg-white hover:border-[#064E3B]/45'
                           }`}
                         >
                           <button
@@ -526,11 +569,11 @@ export function HomePage() {
                     })}
                   </div>
                 </div>
-              </section>
-            )}
-          </>
-        )}
-      </div>
+              </div>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }

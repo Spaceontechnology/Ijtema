@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ANNOUNCEMENT_TYPES } from '@ijtema/shared';
 import { publicApi } from '../services/api';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
+import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 
 export function AnnouncementsPage() {
@@ -20,53 +21,56 @@ export function AnnouncementsPage() {
   const items = query.data?.data ?? [];
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      <div>
-        <h1 className="text-2xl font-bold text-[#111827] sm:text-3xl">
-          Important Announcements
-        </h1>
-        <p className="mt-1 text-sm text-[#475569]">
-          Published notices regarding venue changes, timings, transportation, and schedule updates.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Announcements' }]}
+        title="Important Announcements"
+        description="Published notices regarding venue changes, timings, transportation, and schedule updates."
+      />
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setTypeFilter('')}
-          className={`min-h-[44px] rounded-xl border px-4 text-xs font-semibold ${
-            typeFilter === ''
-              ? 'border-[#064E3B] bg-[#064E3B] text-white'
-              : 'border-[#E2E8F0] bg-white text-[#475569]'
-          }`}
-        >
-          All Notices
-        </button>
-        {ANNOUNCEMENT_TYPES.map((t) => (
+      <section aria-label="Filter announcement category" className="border-b border-[#E2E8F0] bg-white py-4 sm:py-5">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap gap-2 px-4 sm:px-6">
           <button
-            key={t}
             type="button"
-            onClick={() => setTypeFilter(t)}
-            className={`min-h-[44px] rounded-xl border px-4 text-xs font-semibold capitalize ${
-              typeFilter === t
+            onClick={() => setTypeFilter('')}
+            className={`min-h-[44px] rounded-xl border px-4 text-xs font-semibold sm:text-sm ${
+              typeFilter === ''
                 ? 'border-[#064E3B] bg-[#064E3B] text-white'
-                : 'border-[#E2E8F0] bg-white text-[#475569]'
+                : 'border-[#CBD5E1] bg-[#F8FAF9] text-[#334155] hover:border-[#064E3B] hover:bg-white'
             }`}
           >
-            {t.replace('_', ' ')}
+            All Notices
           </button>
-        ))}
-      </div>
+          {ANNOUNCEMENT_TYPES.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTypeFilter(t)}
+              className={`min-h-[44px] rounded-xl border px-4 text-xs font-semibold capitalize sm:text-sm ${
+                typeFilter === t
+                  ? 'border-[#064E3B] bg-[#064E3B] text-white'
+                  : 'border-[#CBD5E1] bg-[#F8FAF9] text-[#334155] hover:border-[#064E3B] hover:bg-white'
+              }`}
+            >
+              {t.replace('_', ' ')}
+            </button>
+          ))}
+        </div>
+      </section>
 
-      {query.isLoading && <LoadingState />}
-      {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
-      {!query.isLoading && !query.isError && items.length === 0 && (
-        <EmptyState
-          title="No active announcements"
-          description="There are no published announcements matching this category."
-        />
-      )}
-      {items.length > 0 && <AnnouncementBanner announcements={items} />}
+      <section aria-label="Announcements list" className="bg-[#F8FAF9] py-8 sm:py-10">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+          {query.isLoading && <LoadingState />}
+          {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
+          {!query.isLoading && !query.isError && items.length === 0 && (
+            <EmptyState
+              title="No active announcements"
+              description="There are no published announcements matching this category."
+            />
+          )}
+          {items.length > 0 && <AnnouncementBanner announcements={items} />}
+        </div>
+      </section>
     </div>
   );
 }

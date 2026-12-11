@@ -171,38 +171,41 @@ function EventDetailLoaded({
   };
 
   return (
-    <div className="mx-auto max-w-[1080px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <div>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
 
-      {/* Breadcrumbs */}
-      <nav
-        aria-label="Breadcrumb"
-        className="no-print flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#475569]"
-      >
-        <Link to="/" className="hover:text-[#064E3B] hover:underline">
-          Home
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        <Link to="/ijtema" className="hover:text-[#064E3B] hover:underline">
-          All Ijtema
-        </Link>
-        {stateObj && (
-          <>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <Link to={`/states/${stateObj.slug}`} className="hover:text-[#064E3B] hover:underline">
-              {stateObj.name}
+      {/* Sage Backdrop Header Band */}
+      <div className="border-b border-[#D1E7D8] bg-[#E8F5EC]/60 py-5 sm:py-7">
+        <div className="mx-auto max-w-[1080px] space-y-4 px-4 sm:px-6">
+          {/* Breadcrumbs */}
+          <nav
+            aria-label="Breadcrumb"
+            className="no-print flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#475569]"
+          >
+            <Link to="/" className="text-[#064E3B] hover:underline">
+              Home
             </Link>
-          </>
-        )}
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="font-semibold text-[#111827]">{event.title}</span>
-      </nav>
+            <ChevronRight className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+            <Link to="/ijtema" className="text-[#064E3B] hover:underline">
+              All Ijtema
+            </Link>
+            {stateObj && (
+              <>
+                <ChevronRight className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+                <Link to={`/states/${stateObj.slug}`} className="text-[#064E3B] hover:underline">
+                  {stateObj.name}
+                </Link>
+              </>
+            )}
+            <ChevronRight className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+            <span className="font-semibold text-[#111827]">{event.title}</span>
+          </nav>
 
-      {/* Clean Summary Header */}
-      <header className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-7">
+          {/* Clean Summary Header */}
+          <header className="rounded-2xl border border-[#CBD5E1] bg-white p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <EventStatus
             status={live.lifecycleStatus}
@@ -313,11 +316,16 @@ function EventDetailLoaded({
             <span className="text-xs text-[#475569]">Scan to open on phone</span>
           </div>
         )}
-      </header>
+          </header>
+        </div>
+      </div>
 
-      {/* Clean 6-Tab Navigation */}
-      <div
-        role="tablist"
+      {/* Interactive Tabs & Sections Band */}
+      <div className="bg-[#F8FAF9] py-6 sm:py-8">
+        <div className="mx-auto max-w-[1080px] space-y-6 px-4 sm:px-6">
+          {/* Clean 6-Tab Navigation */}
+          <div
+            role="tablist"
         aria-label="Event details sections"
         className="no-print grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
       >
@@ -602,6 +610,8 @@ function EventDetailLoaded({
           </div>
         )}
       </section>
+        </div>
+      </div>
     </div>
   );
 }

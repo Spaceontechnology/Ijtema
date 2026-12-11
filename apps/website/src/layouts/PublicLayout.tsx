@@ -52,9 +52,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   ) ?? [
     { label: t('nav.home'), href: '/', isVisible: true },
     { label: t('nav.allIjtema'), href: '/ijtema', isVisible: true },
-    { label: t('nav.states'), href: '/states', isVisible: true },
     { label: t('nav.calendar'), href: '/calendar', isVisible: true },
+    { label: t('nav.blog'), href: '/blog', isVisible: true },
     { label: t('nav.announcements'), href: '/announcements', isVisible: true },
+    { label: t('nav.contact'), href: '/contact', isVisible: true },
   ];
 
   const footerQuick = homeQuery.data?.data?.menus?.footer_quick?.items?.filter(
@@ -157,7 +158,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             : 'border-[#E2E8F0] bg-white/90 text-[#111827] shadow-sm backdrop-blur-md'
         }`}
       >
-        <div className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="mx-auto flex h-[60px] max-w-[1280px] items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-3 sm:px-6 md:h-[68px]">
           <Link to="/" className="inline-flex min-h-[44px] min-w-0 shrink-0 items-center">
             <IjtemaLogo compact />
           </Link>
@@ -321,10 +322,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <nav
           id="mobile-nav-drawer"
           aria-label="Mobile navigation menu"
-          className="fixed inset-x-0 bottom-[60px] top-[69px] z-50 overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 pb-8 pt-5 shadow-lg md:bottom-0 lg:hidden"
+          className="fixed inset-x-0 bottom-[62px] top-[60px] z-50 overflow-y-auto border-t border-[#E2E8F0] bg-[#F8FAF9] px-4 pb-8 pt-4 shadow-lg md:bottom-0 md:top-[69px] lg:hidden"
         >
-          {/* Large 1-Tap Language & Text Size Controls First for Effortless Accessibility */}
-          <div className="mb-5 space-y-4 rounded-2xl border border-[#E2E8F0] bg-[#F8FAF9] p-4">
+          {/* Large 1-Tap Language & Text Size Controls First for Clear Accessibility */}
+          <div className="mb-4 space-y-4 rounded-2xl border border-[#CBD5E1]/80 bg-white p-4">
             <div>
               <p className="mb-2 text-sm font-bold text-[#111827]">Text Size</p>
               <div className="grid grid-cols-3 gap-2">
@@ -374,17 +375,17 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {headerItems.map((item) => (
               <NavLink
                 key={item.href}
                 to={item.href}
                 end={item.href === '/'}
                 className={({ isActive }) =>
-                  `flex min-h-[48px] items-center rounded-xl border px-4 text-base font-semibold ${
+                  `flex min-h-[52px] items-center rounded-2xl border px-3.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:text-base ${
                     isActive
                       ? 'border-[#064E3B]/30 bg-[#E8F5EC] text-[#064E3B]'
-                      : 'border-[#E2E8F0] bg-white text-[#111827] hover:bg-[#F8FAF9]'
+                      : 'border-[#CBD5E1]/80 bg-white text-[#111827] hover:bg-[#F8FAF9]'
                   }`
                 }
               >
@@ -392,34 +393,28 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               </NavLink>
             ))}
             <Link
-              to="/blog"
-              className="flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-base font-semibold text-[#111827] hover:bg-[#F8FAF9]"
+              to="/states"
+              className="flex min-h-[52px] items-center rounded-2xl border border-[#CBD5E1]/80 bg-white px-3.5 text-sm font-semibold text-[#111827] transition-transform active:scale-[0.98] hover:bg-[#F8FAF9] sm:text-base"
             >
-              Guides &amp; Blog
+              States
             </Link>
             <Link
               to="/guidelines"
-              className="flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-base font-semibold text-[#111827] hover:bg-[#F8FAF9]"
+              className="flex min-h-[52px] items-center rounded-2xl border border-[#CBD5E1]/80 bg-white px-3.5 text-sm font-semibold text-[#111827] transition-transform active:scale-[0.98] hover:bg-[#F8FAF9] sm:text-base"
             >
               Guidelines
             </Link>
             <Link
               to="/gallery"
-              className="flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-base font-semibold text-[#111827] hover:bg-[#F8FAF9]"
+              className="flex min-h-[52px] items-center rounded-2xl border border-[#CBD5E1]/80 bg-white px-3.5 text-sm font-semibold text-[#111827] transition-transform active:scale-[0.98] hover:bg-[#F8FAF9] sm:text-base"
             >
               Gallery
             </Link>
             <Link
               to="/faqs"
-              className="flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-base font-semibold text-[#111827] hover:bg-[#F8FAF9]"
+              className="flex min-h-[52px] items-center rounded-2xl border border-[#CBD5E1]/80 bg-white px-3.5 text-sm font-semibold text-[#111827] transition-transform active:scale-[0.98] hover:bg-[#F8FAF9] sm:text-base"
             >
               FAQs
-            </Link>
-            <Link
-              to="/contact"
-              className="flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-base font-semibold text-[#111827] hover:bg-[#F8FAF9]"
-            >
-              Contact &amp; Help
             </Link>
           </div>
         </nav>
@@ -429,7 +424,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="relative mt-10 overflow-hidden bg-[#041F17] pb-24 text-white md:pb-0">
+      <footer className="relative overflow-hidden bg-[#041F17] pb-24 text-white md:pb-0">
         {/* Subtle Background Wordmark Watermark */}
         <div
           aria-hidden="true"
@@ -648,56 +643,96 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         </div>
       </footer>
 
-      {/* Sticky Mobile Bottom Navigation (5 items) */}
+      {/* Sticky Mobile Bottom Navigation (Native App Tab Bar) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2E8F0] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2E8F0] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] backdrop-blur-md md:hidden"
       >
         <div className="grid grid-cols-5">
           <NavLink
             to="/"
             end
             className={({ isActive }) =>
-              `flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold ${
-                isActive ? 'bg-[#E8F5EC]/60 text-[#064E3B]' : 'text-[#334155]'
+              `flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-transform active:scale-95 ${
+                isActive ? 'font-bold text-[#064E3B]' : 'font-semibold text-[#475569]'
               }`
             }
           >
-            <Home className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="max-w-full truncate">{t('nav.home')}</span>
+            {({ isActive }) => (
+              <>
+                <span
+                  className={`inline-flex items-center justify-center rounded-full px-3.5 py-1 transition-colors ${
+                    isActive ? 'bg-[#E8F5EC] text-[#064E3B]' : 'text-[#475569]'
+                  }`}
+                >
+                  <Home className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                </span>
+                <span className="max-w-full truncate">{t('nav.home')}</span>
+              </>
+            )}
           </NavLink>
           <NavLink
             to="/ijtema"
             className={({ isActive }) =>
-              `flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold ${
-                isActive ? 'bg-[#E8F5EC]/60 text-[#064E3B]' : 'text-[#334155]'
+              `flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-transform active:scale-95 ${
+                isActive ? 'font-bold text-[#064E3B]' : 'font-semibold text-[#475569]'
               }`
             }
           >
-            <Compass className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="max-w-full truncate">{t('nav.ijtema')}</span>
+            {({ isActive }) => (
+              <>
+                <span
+                  className={`inline-flex items-center justify-center rounded-full px-3.5 py-1 transition-colors ${
+                    isActive ? 'bg-[#E8F5EC] text-[#064E3B]' : 'text-[#475569]'
+                  }`}
+                >
+                  <Compass className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                </span>
+                <span className="max-w-full truncate">{t('nav.ijtema')}</span>
+              </>
+            )}
           </NavLink>
           <NavLink
             to="/calendar"
             className={({ isActive }) =>
-              `flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold ${
-                isActive ? 'bg-[#E8F5EC]/60 text-[#064E3B]' : 'text-[#334155]'
+              `flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-transform active:scale-95 ${
+                isActive ? 'font-bold text-[#064E3B]' : 'font-semibold text-[#475569]'
               }`
             }
           >
-            <Calendar className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="max-w-full truncate">{t('nav.calendar')}</span>
+            {({ isActive }) => (
+              <>
+                <span
+                  className={`inline-flex items-center justify-center rounded-full px-3.5 py-1 transition-colors ${
+                    isActive ? 'bg-[#E8F5EC] text-[#064E3B]' : 'text-[#475569]'
+                  }`}
+                >
+                  <Calendar className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                </span>
+                <span className="max-w-full truncate">{t('nav.calendar')}</span>
+              </>
+            )}
           </NavLink>
           <NavLink
             to="/announcements"
             className={({ isActive }) =>
-              `flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold ${
-                isActive ? 'bg-[#E8F5EC]/60 text-[#064E3B]' : 'text-[#334155]'
+              `flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-transform active:scale-95 ${
+                isActive ? 'font-bold text-[#064E3B]' : 'font-semibold text-[#475569]'
               }`
             }
           >
-            <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="max-w-full truncate">{t('nav.updates')}</span>
+            {({ isActive }) => (
+              <>
+                <span
+                  className={`inline-flex items-center justify-center rounded-full px-3.5 py-1 transition-colors ${
+                    isActive ? 'bg-[#E8F5EC] text-[#064E3B]' : 'text-[#475569]'
+                  }`}
+                >
+                  <Bell className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                </span>
+                <span className="max-w-full truncate">{t('nav.updates')}</span>
+              </>
+            )}
           </NavLink>
           <button
             type="button"
@@ -706,15 +741,21 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               setSearchOpen(false);
               setMobileMenuOpen((prev) => !prev);
             }}
-            className={`flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold ${
-              mobileMenuOpen ? 'bg-[#E8F5EC]/60 text-[#064E3B]' : 'text-[#334155]'
+            className={`flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-transform active:scale-95 ${
+              mobileMenuOpen ? 'font-bold text-[#064E3B]' : 'font-semibold text-[#475569]'
             }`}
           >
-            {mobileMenuOpen ? (
-              <X className="h-5 w-5 shrink-0" aria-hidden="true" />
-            ) : (
-              <MoreHorizontal className="h-5 w-5 shrink-0" aria-hidden="true" />
-            )}
+            <span
+              className={`inline-flex items-center justify-center rounded-full px-3.5 py-1 transition-colors ${
+                mobileMenuOpen ? 'bg-[#E8F5EC] text-[#064E3B]' : 'text-[#475569]'
+              }`}
+            >
+              {mobileMenuOpen ? (
+                <X className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              ) : (
+                <MoreHorizontal className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              )}
+            </span>
             <span className="max-w-full truncate">{mobileMenuOpen ? 'Close' : t('nav.more')}</span>
           </button>
         </div>

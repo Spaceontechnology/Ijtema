@@ -9,6 +9,7 @@ import { contactEnquirySchema } from '@ijtema/shared';
 import { z } from 'zod';
 import { pickLocalized } from '../locales/i18n';
 import { publicApi } from '../services/api';
+import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 
 export function CmsPageView({ forcedSlug }: { forcedSlug?: string }) {
@@ -60,17 +61,24 @@ export function CmsPageView({ forcedSlug }: { forcedSlug?: string }) {
   );
 
   return (
-    <article className="mx-auto max-w-[900px] px-4 py-6 sm:px-6 sm:py-10">
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-8">
-        <h1 className="text-2xl font-bold text-[#111827] sm:text-3xl">{title}</h1>
-        {page.summary && (
-          <p className="mt-2 text-base text-[#475569]">{page.summary}</p>
-        )}
-        <div className="mt-6 space-y-4 break-words whitespace-pre-line border-t border-[#E2E8F0] pt-6 text-base leading-relaxed text-[#111827]">
-          {content}
+    <div>
+      <PageHeader
+        maxWidth="max-w-[900px]"
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: title }]}
+        title={title}
+        description={page.summary || undefined}
+      />
+
+      <article className="bg-[#F8FAF9] py-8 sm:py-10">
+        <div className="mx-auto max-w-[900px] px-4 sm:px-6">
+          <div className="rounded-2xl border border-[#CBD5E1]/90 bg-white p-6 sm:p-8">
+            <div className="space-y-4 break-words whitespace-pre-line text-base leading-relaxed text-[#111827]">
+              {content}
+            </div>
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </div>
   );
 }
 
@@ -89,27 +97,27 @@ export function FaqsPage() {
   const faqs = query.data?.data ?? [];
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      <div>
-        <h1 className="text-2xl font-bold text-[#111827] sm:text-3xl">
-          Frequently Asked Questions
-        </h1>
-        <p className="mt-1 text-sm text-[#475569]">
-          Practical answers about Ijtema schedules, IST timings, accessibility, and updates.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        maxWidth="max-w-[900px]"
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'FAQs' }]}
+        title="Frequently Asked Questions"
+        description="Practical answers about Ijtema schedules, IST timings, accessibility, and updates."
+      />
 
-      {query.isLoading && <LoadingState />}
-      {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
+      <section aria-label="FAQ list" className="bg-[#F8FAF9] py-8 sm:py-10">
+        <div className="mx-auto max-w-[900px] space-y-6 px-4 sm:px-6">
+          {query.isLoading && <LoadingState />}
+          {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
 
-      {!query.isLoading && !query.isError && faqs.length === 0 && (
-        <EmptyState
-          title="No FAQs published yet"
-          description="Questions and answers added in the admin panel appear here."
-        />
-      )}
+          {!query.isLoading && !query.isError && faqs.length === 0 && (
+            <EmptyState
+              title="No FAQs published yet"
+              description="Questions and answers added in the admin panel appear here."
+            />
+          )}
 
-      <div className="space-y-3">
+          <div className="space-y-3">
         {faqs.map((faq) => {
           const isOpen = openId === faq._id;
           return (
@@ -144,7 +152,9 @@ export function FaqsPage() {
             </div>
           );
         })}
-      </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
@@ -186,205 +196,206 @@ export function ContactPage() {
   });
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      <div>
-        <h1 className="text-2xl font-bold text-[#111827] sm:text-3xl">
-          Contact and Help Desk
-        </h1>
-        <p className="mt-1 text-sm text-[#475569]">
-          Report a schedule correction, submit venue updates, or request visitor assistance.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        maxWidth="max-w-[900px]"
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Contact & Help' }]}
+        title="Contact and Help Desk"
+        description="Report a schedule correction, submit venue updates, or request visitor assistance."
+      />
 
-      <section
-        aria-labelledby="developer-contacts-heading"
-        className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
-      >
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2
-              id="developer-contacts-heading"
-              className="text-lg font-bold text-[#111827]"
-            >
-              Developer Support Numbers
-            </h2>
-            <p className="text-sm text-[#475569]">
-              Technical management and portal support by SpaceOn Technology.
-            </p>
-          </div>
-          <span className="self-start rounded-lg bg-[#E8F5EC] px-3 py-1 text-xs font-bold text-[#064E3B] sm:self-center">
-            Developer Contact
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {DEVELOPER_CONTACTS.map((dev) => (
-            <div
-              key={dev.tel}
-              className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-4"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#047857]">
-                  Developer
-                </p>
-                <p className="mt-0.5 text-base font-bold text-[#111827]">{dev.name}</p>
-              </div>
-              <a
-                href={`tel:${dev.tel}`}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#064E3B]/25 bg-white px-4 text-sm font-bold text-[#064E3B] transition-colors hover:border-[#064E3B] hover:bg-[#E8F5EC]"
+      <section aria-labelledby="developer-contacts-heading" className="border-b border-[#E2E8F0] bg-white py-7 sm:py-8">
+        <div className="mx-auto max-w-[900px] px-4 sm:px-6">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2
+                id="developer-contacts-heading"
+                className="text-lg font-bold text-[#111827]"
               >
-                <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{dev.phone}</span>
-              </a>
+                Developer Support Numbers
+              </h2>
+              <p className="text-sm text-[#475569]">
+                Technical management and portal support by SpaceOn Technology.
+              </p>
             </div>
-          ))}
+            <span className="self-start rounded-lg bg-[#E8F5EC] px-3 py-1 text-xs font-bold text-[#064E3B] sm:self-center">
+              Developer Contact
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {DEVELOPER_CONTACTS.map((dev) => (
+              <div
+                key={dev.tel}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-[#CBD5E1]/90 bg-[#F8FAF9] p-4"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#064E3B]">
+                    Developer
+                  </p>
+                  <p className="mt-0.5 text-base font-bold text-[#111827]">{dev.name}</p>
+                </div>
+                <a
+                  href={`tel:${dev.tel}`}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#064E3B]/25 bg-white px-4 text-sm font-bold text-[#064E3B] transition-colors hover:border-[#064E3B] hover:bg-[#E8F5EC]"
+                >
+                  <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{dev.phone}</span>
+                </a>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {submitted && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-2xl border border-[#047857]/30 bg-[#E8F5EC] p-5 text-[#064E3B]"
-        >
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          <div>
-            <p className="font-semibold">Enquiry submitted</p>
-            <p className="mt-1 text-sm">
-              Thank you. Your message has been recorded for review by the portal desk.
-            </p>
-          </div>
-        </div>
-      )}
-
-      <form
-        noValidate
-        onSubmit={handleSubmit((vals) => mutation.mutate(vals))}
-        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-8"
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="contact-name" className="mb-1 block text-sm font-semibold text-[#111827]">
-              Your Name
-            </label>
-            <input
-              id="contact-name"
-              type="text"
-              placeholder="Your Name"
-              aria-invalid={Boolean(errors.name)}
-              {...register('name')}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3.5 text-sm"
-            />
-            {errors.name && (
-              <p role="alert" className="mt-1 text-xs font-medium text-[#DC2626]">
-                {errors.name.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="contact-email" className="mb-1 block text-sm font-semibold text-[#111827]">
-              Email Address
-            </label>
-            <input
-              id="contact-email"
-              type="email"
-              placeholder="email@example.com"
-              aria-invalid={Boolean(errors.email)}
-              {...register('email')}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3.5 text-sm"
-            />
-            {errors.email && (
-              <p role="alert" className="mt-1 text-xs font-medium text-[#DC2626]">
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="contact-phone" className="mb-1 block text-sm font-semibold text-[#111827]">
-              Phone Number (Optional)
-            </label>
-            <input
-              id="contact-phone"
-              type="tel"
-              placeholder="+91 ..."
-              {...register('phone')}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3.5 text-sm"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="contact-state" className="mb-1 block text-sm font-semibold text-[#111827]">
-              State (Optional)
-            </label>
-            <select
-              id="contact-state"
-              {...register('state')}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+      <section aria-label="Send an enquiry" className="bg-[#F8FAF9] py-8 sm:py-10">
+        <div className="mx-auto max-w-[900px] space-y-6 px-4 sm:px-6">
+          {submitted && (
+            <div
+              role="status"
+              className="flex items-start gap-3 rounded-2xl border border-[#047857]/30 bg-[#E8F5EC] p-5 text-[#064E3B]"
             >
-              <option value="">Select state</option>
-              {(statesQuery.data?.data ?? []).map((s) => (
-                <option key={s._id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="contact-subject" className="mb-1 block text-sm font-semibold text-[#111827]">
-            Subject
-          </label>
-          <input
-            id="contact-subject"
-            type="text"
-            placeholder="e.g. District Ijtema date update"
-            aria-invalid={Boolean(errors.subject)}
-            {...register('subject')}
-            className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3.5 text-sm"
-          />
-          {errors.subject && (
-            <p role="alert" className="mt-1 text-xs font-medium text-[#DC2626]">
-              {errors.subject.message}
-            </p>
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">Enquiry submitted</p>
+                <p className="mt-1 text-sm">
+                  Thank you. Your message has been recorded for review by the portal desk.
+                </p>
+              </div>
+            </div>
           )}
+
+          <form
+            noValidate
+            onSubmit={handleSubmit((vals) => mutation.mutate(vals))}
+            className="space-y-4 rounded-2xl border border-[#CBD5E1]/90 bg-white p-6 sm:p-8"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="contact-name" className="mb-1 block text-sm font-semibold text-[#111827]">
+                  Your Name
+                </label>
+                <input
+                  id="contact-name"
+                  type="text"
+                  placeholder="Your Name"
+                  aria-invalid={Boolean(errors.name)}
+                  {...register('name')}
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-3.5 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                />
+                {errors.name && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-[#B91C1C]">
+                    {errors.name.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="contact-email" className="mb-1 block text-sm font-semibold text-[#111827]">
+                  Email Address
+                </label>
+                <input
+                  id="contact-email"
+                  type="email"
+                  placeholder="email@example.com"
+                  aria-invalid={Boolean(errors.email)}
+                  {...register('email')}
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-3.5 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                />
+                {errors.email && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-[#B91C1C]">
+                    {errors.email.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="contact-phone" className="mb-1 block text-sm font-semibold text-[#111827]">
+                  Phone Number (Optional)
+                </label>
+                <input
+                  id="contact-phone"
+                  type="tel"
+                  placeholder="+91 ..."
+                  {...register('phone')}
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-3.5 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="contact-state" className="mb-1 block text-sm font-semibold text-[#111827]">
+                  State (Optional)
+                </label>
+                <select
+                  id="contact-state"
+                  {...register('state')}
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-3 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+                >
+                  <option value="">Select state</option>
+                  {(statesQuery.data?.data ?? []).map((s) => (
+                    <option key={s._id} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="contact-subject" className="mb-1 block text-sm font-semibold text-[#111827]">
+                Subject
+              </label>
+              <input
+                id="contact-subject"
+                type="text"
+                placeholder="e.g. District Ijtema date update"
+                aria-invalid={Boolean(errors.subject)}
+                {...register('subject')}
+                className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] px-3.5 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+              />
+              {errors.subject && (
+                <p role="alert" className="mt-1 text-xs font-medium text-[#B91C1C]">
+                  {errors.subject.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="contact-message" className="mb-1 block text-sm font-semibold text-[#111827]">
+                Message
+              </label>
+              <textarea
+                id="contact-message"
+                rows={4}
+                placeholder="Write your message or question here..."
+                aria-invalid={Boolean(errors.message)}
+                {...register('message')}
+                className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] p-3.5 text-sm text-[#111827] focus:border-[#064E3B] focus:bg-white focus:outline-none"
+              />
+              {errors.message && (
+                <p role="alert" className="mt-1 text-xs font-medium text-[#B91C1C]">
+                  {errors.message.message}
+                </p>
+              )}
+            </div>
+
+            {mutation.isError && (
+              <p role="alert" className="text-sm font-medium text-[#B91C1C]">
+                {(mutation.error as Error)?.message || 'Unable to submit enquiry'}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#064E3B] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span>{mutation.isPending ? 'Sending...' : 'Send Enquiry'}</span>
+            </button>
+          </form>
         </div>
-
-        <div>
-          <label htmlFor="contact-message" className="mb-1 block text-sm font-semibold text-[#111827]">
-            Message
-          </label>
-          <textarea
-            id="contact-message"
-            rows={4}
-            placeholder="Write your message or question here..."
-            aria-invalid={Boolean(errors.message)}
-            {...register('message')}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3.5 text-sm"
-          />
-          {errors.message && (
-            <p role="alert" className="mt-1 text-xs font-medium text-[#DC2626]">
-              {errors.message.message}
-            </p>
-          )}
-        </div>
-
-        {mutation.isError && (
-          <p role="alert" className="text-sm font-medium text-[#DC2626]">
-            {(mutation.error as Error)?.message || 'Unable to submit enquiry'}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={mutation.isPending}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#064E3B] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60"
-        >
-          <Send className="h-4 w-4" aria-hidden="true" />
-          <span>{mutation.isPending ? 'Sending...' : 'Send Enquiry'}</span>
-        </button>
-      </form>
+      </section>
     </div>
   );
 }
