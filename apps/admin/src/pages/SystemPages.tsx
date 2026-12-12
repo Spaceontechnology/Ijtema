@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CheckCircle2, ShieldCheck, ShieldOff, Trash2, X } from 'lucide-react';
+import { Ban, CheckCircle2, Mail, Send, ShieldCheck, ShieldOff, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   PERMISSIONS,
   ROLE_SLUGS,
+  type AdminSettingsDTO,
   type DistrictDTO,
   type PermissionCode,
-  type PublicSettingsDTO,
   type RoleSlug,
   type StateDTO,
   type UserSummaryDTO,
@@ -720,141 +720,389 @@ export function ActivityLogsPage() {
 export function SettingsAdminPage() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.pushToast);
-  const [form, setForm] = useState<Partial<PublicSettingsDTO>>({});
+  const currentUser = useAuthStore((s) => s.user);
+  const [form, setForm] = useState<Partial<AdminSettingsDTO>>({});
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPort, setSmtpPort] = useState('587');
+  const [smtpSecure, setSmtpSecure] = useState(false);
+  const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPass, setSmtpPass] = useState('');
+  const [smtpFrom, setSmtpFrom] = useState('Ijtema India <no-reply@ijtema.in>');
+  const [loginOtpEnabled, setLoginOtpEnabled] = useState(true);
+  const [clearPassword, setClearPassword] = useState(false);
+  const [testEmailTo, setTestEmailTo] = useState('');
 
   const query = useQuery({
     queryKey: ['admin-settings'],
-    queryFn: () => apiRequest<PublicSettingsDTO>('/admin/settings'),
+    queryFn: () => apiRequest<AdminSettingsDTO>('/admin/settings'),
   });
 
   useEffect(() => {
-    if (query.data?.data) setForm(query.data.data);
+    const data = query.data?.data;
+    if (!data) return;
+    setForm(data);
+    if (data.smtp) {
+      setSmtpHost(data.smtp.host || '');
+      setSmtpPort(String(data.smtp.port || 587));
+      setSmtpSecure(Boolean(data.smtp.secure));
+      setSmtpUser(data.smtp.user || '');
+      setSmtpFrom(data.smtp.from || 'Ijtema India <no-reply@ijtema.in>');
+      setLoginOtpEnabled(Boolean(data.smtp.loginOtpEnabled));
+      setSmtpPass('');
+      setClearPassword(false);
+    }
   }, [query.data]);
+
+  useEffect(() => {
+    if (!testEmailTo && currentUser?.email) {
+      setTestEmailTo(currentUser.email);
+    }
+  }, [currentUser?.email, testEmailTo]);
 
   const saveMut = useMutation({
     mutationFn: () =>
       apiRequest('/admin/settings', {
         method: 'PATCH',
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          siteName: form.siteName,
+          tagline: form.tagline,
+          contactEmail: form.contactEmail,
+          primaryColor: form.primaryColor,
+          footerDescription: form.footerDescription,
+          copyrightText: form.copyrightText,
+          developerCredit: form.developerCredit,
+          maintenanceMode: Boolean(form.maintenanceMode),
+          smtp: {
+            host: smtpHost.trim(),
+            port: Number(smtpPort) || 587,
+            secure: smtpSecure,
+            user: smtpUser.trim(),
+            from: smtpFrom.trim() || 'Ijtema India <no-reply@ijtema.in>',
+            loginOtpEnabled,
+            ...(smtpPass.trim() ? { pass: smtpPass } : {}),
+            ...(clearPassword ? { clearPassword: true } : {}),
+          },
+        }),
       }),
     onSuccess: () => {
-      pushToast({ title: 'Website settings saved', variant: 'success' });
+      setSmtpPass('');
+      setClearPassword(false);
+      pushToast({ title: 'Website & SMTP settings saved', variant: 'success' });
       void qc.invalidateQueries({ queryKey: ['admin-settings'] });
     },
+    onError: (err) =>
+      pushToast({ title: 'Save failed', description: (err as Error).message, variant: 'error' }),
+  });
+
+  const testEmailMut = useMutation({
+    mutationFn: () =>
+      apiRequest('/admin/settings/test-email', {
+        method: 'POST',
+        body: JSON.stringify({
+          to: testEmailTo.trim(),
+          host: smtpHost.trim(),
+          port: Number(smtpPort) || 587,
+          secure: smtpSecure,
+          user: smtpUser.trim(),
+          from: smtpFrom.trim() || 'Ijtema India <no-reply@ijtema.in>',
+          ...(smtpPass.trim() ? { pass: smtpPass } : {}),
+        }),
+      }),
+    onSuccess: (res) => {
+      pushToast({
+        title: 'Test email sent',
+        description: res.message || `Email delivered to ${testEmailTo}`,
+        variant: 'success',
+      });
+    },
+    onError: (err) =>
+      pushToast({
+        title: 'SMTP test failed',
+        description: (err as Error).message,
+        variant: 'error',
+      }),
   });
 
   if (query.isLoading) return <TableSkeleton />;
 
+  const smtpInfo = query.data?.data?.smtp;
+
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Website Settings</h1>
+      <h1 className="text-2xl font-bold text-[#111827]">Website &amp; Email Settings</h1>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           saveMut.mutate();
         }}
-        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6"
+        className="space-y-6"
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="set-sitename" className="mb-1 block text-sm font-semibold">
-              Site Name
-            </label>
-            <input
-              id="set-sitename"
-              value={form.siteName ?? ''}
-              onChange={(e) => setForm({ ...form, siteName: e.target.value })}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
-            />
+        <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6">
+          <h2 className="text-base font-bold text-[#111827]">Portal Identity &amp; Footer</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="set-sitename" className="mb-1 block text-sm font-semibold">
+                Site Name
+              </label>
+              <input
+                id="set-sitename"
+                value={form.siteName ?? ''}
+                onChange={(e) => setForm({ ...form, siteName: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="set-tagline" className="mb-1 block text-sm font-semibold">
+                Tagline
+              </label>
+              <input
+                id="set-tagline"
+                value={form.tagline ?? ''}
+                onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="set-email" className="mb-1 block text-sm font-semibold">
+                Contact Email
+              </label>
+              <input
+                id="set-email"
+                value={form.contactEmail ?? ''}
+                onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="set-primary" className="mb-1 block text-sm font-semibold">
+                Primary Color
+              </label>
+              <input
+                id="set-primary"
+                value={form.primaryColor ?? '#064E3B'}
+                onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
           </div>
-          <div>
-            <label htmlFor="set-tagline" className="mb-1 block text-sm font-semibold">
-              Tagline
-            </label>
-            <input
-              id="set-tagline"
-              value={form.tagline ?? ''}
-              onChange={(e) => setForm({ ...form, tagline: e.target.value })}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="set-email" className="mb-1 block text-sm font-semibold">
-              Contact Email
-            </label>
-            <input
-              id="set-email"
-              value={form.contactEmail ?? ''}
-              onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="set-primary" className="mb-1 block text-sm font-semibold">
-              Primary Color
-            </label>
-            <input
-              id="set-primary"
-              value={form.primaryColor ?? '#064E3B'}
-              onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
-            />
-          </div>
-        </div>
 
-        <div>
-          <label htmlFor="set-footer" className="mb-1 block text-sm font-semibold">
-            Footer Description
+          <div>
+            <label htmlFor="set-footer" className="mb-1 block text-sm font-semibold">
+              Footer Description
+            </label>
+            <textarea
+              id="set-footer"
+              rows={2}
+              value={form.footerDescription ?? ''}
+              onChange={(e) => setForm({ ...form, footerDescription: e.target.value })}
+              className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="set-copyright" className="mb-1 block text-sm font-semibold">
+                Copyright Text
+              </label>
+              <input
+                id="set-copyright"
+                value={form.copyrightText ?? ''}
+                onChange={(e) => setForm({ ...form, copyrightText: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="set-credit" className="mb-1 block text-sm font-semibold">
+                Developer &amp; Management Credit
+              </label>
+              <input
+                id="set-credit"
+                value={form.developerCredit ?? 'Developed and managed by SpaceOn Technology'}
+                onChange={(e) => setForm({ ...form, developerCredit: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <label className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={Boolean(form.maintenanceMode)}
+              onChange={(e) => setForm({ ...form, maintenanceMode: e.target.checked })}
+            />
+            <span>Enable Maintenance Mode on Public Portal</span>
           </label>
-          <textarea
-            id="set-footer"
-            rows={2}
-            value={form.footerDescription ?? ''}
-            onChange={(e) => setForm({ ...form, footerDescription: e.target.value })}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3 text-sm"
-          />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="set-copyright" className="mb-1 block text-sm font-semibold">
-              Copyright Text
-            </label>
-            <input
-              id="set-copyright"
-              value={form.copyrightText ?? ''}
-              onChange={(e) => setForm({ ...form, copyrightText: e.target.value })}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
-            />
+        <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-[#111827]">
+                <Mail className="h-4 w-4 text-[#064E3B]" aria-hidden="true" />
+                <span>SMTP Email &amp; Login OTP (no-reply@ijtema.in)</span>
+              </h2>
+              <p className="mt-1 text-xs text-[#475569]">
+                First-time login uses email and password directly. Once SMTP credentials are saved below, Login Email OTP activates automatically.
+              </p>
+            </div>
+            {smtpInfo?.configured ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F5EC] px-3 py-1 text-xs font-semibold text-[#064E3B]">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Configured ({smtpInfo.source === 'database' ? 'Admin Panel' : 'Environment'})
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F8FAF9] px-3 py-1 text-xs font-semibold text-[#475569]">
+                Not configured yet
+              </span>
+            )}
           </div>
-          <div>
-            <label htmlFor="set-credit" className="mb-1 block text-sm font-semibold">
-              Developer &amp; Management Credit
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="smtp-host" className="mb-1 block text-sm font-semibold">
+                SMTP Host
+              </label>
+              <input
+                id="smtp-host"
+                value={smtpHost}
+                onChange={(e) => setSmtpHost(e.target.value)}
+                placeholder="smtp.hostinger.com"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="smtp-port" className="mb-1 block text-sm font-semibold">
+                SMTP Port
+              </label>
+              <input
+                id="smtp-port"
+                type="number"
+                value={smtpPort}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSmtpPort(val);
+                  if (val === '465') setSmtpSecure(true);
+                  if (val === '587') setSmtpSecure(false);
+                }}
+                placeholder="465 or 587"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="smtp-user" className="mb-1 block text-sm font-semibold">
+                SMTP Username
+              </label>
+              <input
+                id="smtp-user"
+                value={smtpUser}
+                onChange={(e) => setSmtpUser(e.target.value)}
+                placeholder="no-reply@ijtema.in"
+                autoComplete="off"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label htmlFor="smtp-pass" className="block text-sm font-semibold">
+                  SMTP Password
+                </label>
+                {smtpInfo?.hasPassword && !clearPassword && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClearPassword(true);
+                      setSmtpPass('');
+                    }}
+                    className="text-xs font-semibold text-[#B91C1C] hover:underline"
+                  >
+                    Clear saved password
+                  </button>
+                )}
+              </div>
+              <input
+                id="smtp-pass"
+                type="password"
+                value={smtpPass}
+                onChange={(e) => {
+                  setSmtpPass(e.target.value);
+                  if (e.target.value) setClearPassword(false);
+                }}
+                autoComplete="new-password"
+                placeholder={
+                  smtpInfo?.hasPassword && !clearPassword
+                    ? 'Saved securely (leave blank to keep)'
+                    : 'Enter SMTP mailbox password'
+                }
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="smtp-from" className="mb-1 block text-sm font-semibold">
+                Sender From Address
+              </label>
+              <input
+                id="smtp-from"
+                value={smtpFrom}
+                onChange={(e) => setSmtpFrom(e.target.value)}
+                placeholder="Ijtema India <no-reply@ijtema.in>"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-6">
+            <label className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-[#111827]">
+              <input
+                type="checkbox"
+                checked={smtpSecure}
+                onChange={(e) => setSmtpSecure(e.target.checked)}
+              />
+              <span>Use SSL/TLS (usually port 465)</span>
             </label>
-            <input
-              id="set-credit"
-              value={form.developerCredit ?? 'Developed and managed by SpaceOn Technology'}
-              onChange={(e) => setForm({ ...form, developerCredit: e.target.value })}
-              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-sm"
-            />
+            <label className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-[#111827]">
+              <input
+                type="checkbox"
+                checked={loginOtpEnabled}
+                onChange={(e) => setLoginOtpEnabled(e.target.checked)}
+              />
+              <span>Require Email OTP on Admin Sign In</span>
+            </label>
+          </div>
+
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-4">
+            <p className="text-xs font-bold uppercase text-[#475569]">Verify SMTP Delivery Before Logging Out</p>
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+              <label htmlFor="smtp-test-to" className="sr-only">
+                Test recipient email
+              </label>
+              <input
+                id="smtp-test-to"
+                type="email"
+                value={testEmailTo}
+                onChange={(e) => setTestEmailTo(e.target.value)}
+                placeholder="recipient@example.com"
+                className="min-h-[44px] flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm"
+              />
+              <button
+                type="button"
+                disabled={testEmailMut.isPending || !testEmailTo.trim()}
+                onClick={() => testEmailMut.mutate()}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#064E3B] bg-white px-4 text-sm font-semibold text-[#064E3B] hover:bg-[#E8F5EC] disabled:opacity-50"
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                <span>{testEmailMut.isPending ? 'Sending Test...' : 'Send Test Email'}</span>
+              </button>
+            </div>
           </div>
         </div>
-
-        <label className="inline-flex items-center gap-2 text-sm font-semibold">
-          <input
-            type="checkbox"
-            checked={Boolean(form.maintenanceMode)}
-            onChange={(e) => setForm({ ...form, maintenanceMode: e.target.checked })}
-          />
-          <span>Enable Maintenance Mode on Public Portal</span>
-        </label>
 
         <div>
           <button
             type="submit"
-            className="min-h-[44px] rounded-xl bg-[#064E3B] px-6 text-sm font-semibold text-white"
+            disabled={saveMut.isPending}
+            className="min-h-[44px] rounded-xl bg-[#064E3B] px-6 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60"
           >
-            Save Settings
+            {saveMut.isPending ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
       </form>

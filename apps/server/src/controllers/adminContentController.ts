@@ -1,15 +1,19 @@
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
 import {
+  adminSettingsUpdateSchema,
   announcementUpsertSchema,
   blogPostUpsertSchema,
   enquiryUpdateSchema,
   faqUpsertSchema,
   pageUpsertSchema,
+  testEmailSchema,
   userCreateSchema,
   userUpdateSchema,
 } from '@ijtema/shared';
 import { deleteStoredFile, storeUploadedFile } from '../config/cloudinary.js';
+import { resolveSmtpConfig, sendMailWithExplicitConfig } from '../config/mailer.js';
+import { encryptSecret } from '../utils/secretBox.js';
 import {
   ActivityLog,
   Announcement,
@@ -832,13 +836,38 @@ export async function adminListActivityLogs(req: Request, res: Response): Promis
   res.json({ success: true, data: logs });
 }
 
+async function buildAdminSettingsPayload() {
+  const [settings, smtpCfg] = await Promise.all([
+    Setting.findOne({ key: 'global' }).lean(),
+    resolveSmtpConfig(),
+  ]);
+
+  return {
+    ...(settings ?? {}),
+    smtp: {
+      host: smtpCfg.host,
+      port: smtpCfg.port,
+      secure: smtpCfg.secure,
+      user: smtpCfg.user,
+      from: smtpCfg.from,
+      hasPassword: smtpCfg.hasPassword,
+      configured: smtpCfg.configured,
+      loginOtpEnabled: smtpCfg.loginOtpEnabled,
+      source: smtpCfg.source,
+    },
+  };
+}
+
 export async function adminGetSettings(_req: Request, res: Response): Promise<void> {
-  const settings = await Setting.findOne({ key: 'global' }).lean();
-  res.json({ success: true, data: settings });
+  const payload = await buildAdminSettingsPayload();
+  res.json({ success: true, data: payload });
 }
 
 export async function adminUpdateSettings(req: Request, res: Response): Promise<void> {
-  const allowedKeys = [
+  const input = adminSettingsUpdateSchema.parse(req.body);
+  const safeUpdate: Record<string, unknown> = {};
+
+  const scalarKeys = [
     'siteName',
     'tagline',
     'logoUrl',
@@ -848,21 +877,37 @@ export async function adminUpdateSettings(req: Request, res: Response): Promise<
     'accentColor',
     'contactEmail',
     'contactPhone',
-    'whatsappNumber',
+    'helplineNote',
     'address',
     'footerDescription',
     'copyrightText',
+    'developerCredit',
     'socialLinks',
-    'announcementBanner',
     'maintenanceMode',
     'maintenanceMessage',
-    'defaultSeo',
   ] as const;
 
-  const safeUpdate: Record<string, unknown> = {};
-  for (const key of allowedKeys) {
-    if (req.body[key] !== undefined) {
-      safeUpdate[key] = req.body[key];
+  for (const key of scalarKeys) {
+    if (input[key] !== undefined) {
+      safeUpdate[key] = input[key];
+    }
+  }
+
+  if (input.smtp) {
+    if (input.smtp.host !== undefined) safeUpdate.smtpHost = input.smtp.host;
+    if (input.smtp.port !== undefined) safeUpdate.smtpPort = input.smtp.port;
+    if (input.smtp.secure !== undefined) safeUpdate.smtpSecure = input.smtp.secure;
+    if (input.smtp.user !== undefined) safeUpdate.smtpUser = input.smtp.user;
+    if (input.smtp.from !== undefined) {
+      safeUpdate.smtpFrom = input.smtp.from || 'Ijtema India <no-reply@ijtema.in>';
+    }
+    if (input.smtp.loginOtpEnabled !== undefined) {
+      safeUpdate.loginOtpEnabled = input.smtp.loginOtpEnabled;
+    }
+    if (input.smtp.clearPassword) {
+      safeUpdate.smtpPassEncrypted = '';
+    } else if (input.smtp.pass && input.smtp.pass.trim() !== '') {
+      safeUpdate.smtpPassEncrypted = encryptSecret(input.smtp.pass);
     }
   }
 
@@ -880,8 +925,55 @@ export async function adminUpdateSettings(req: Request, res: Response): Promise<
     action: 'settings.update',
     entityType: 'Setting',
     entityId: String(updated._id),
-    summary: 'Updated global website settings',
+    summary: input.smtp ? 'Updated website and SMTP email settings' : 'Updated global website settings',
   });
 
-  res.json({ success: true, data: updated });
+  const payload = await buildAdminSettingsPayload();
+  res.json({ success: true, data: payload });
+}
+
+export async function adminSendTestEmail(req: Request, res: Response): Promise<void> {
+  const input = testEmailSchema.parse(req.body);
+  const current = await resolveSmtpConfig();
+
+  const host = input.host?.trim() || current.host;
+  const port = input.port ?? current.port ?? 587;
+  const secure = input.secure ?? current.secure ?? port === 465;
+  const user = input.user?.trim() || current.user;
+  const pass = input.pass && input.pass.trim() !== '' ? input.pass : current.pass;
+  const from = input.from?.trim() || current.from || 'Ijtema India <no-reply@ijtema.in>';
+
+  if (!host || !user || !pass) {
+    throw new AppError(
+      400,
+      'Enter SMTP Host, Username, and Password (or save them first) before sending a test email.',
+      'SMTP_INCOMPLETE',
+    );
+  }
+
+  try {
+    await sendMailWithExplicitConfig({
+      host,
+      port,
+      secure,
+      user,
+      pass,
+      from,
+      to: input.to,
+      subject: 'Ijtema India SMTP Test Email',
+      text: `Assalamu Alaikum,\n\nYour SMTP configuration (${from}) is working properly and ready for Login Email OTP.\n`,
+    });
+  } catch (err) {
+    throw new AppError(
+      400,
+      `SMTP connection failed: ${(err as Error).message}`,
+      'SMTP_TEST_FAILED',
+    );
+  }
+
+  res.json({
+    success: true,
+    message: `Test email sent from ${from} to ${input.to}`,
+    data: { sent: true },
+  });
 }

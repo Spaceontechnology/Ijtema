@@ -123,13 +123,47 @@ export async function apiRequest<T>(
   return body as ApiResponse<T>;
 }
 
+export interface LoginSessionPayload {
+  otpRequired?: false;
+  accessToken: string;
+  csrfToken: string;
+  user: UserSummaryDTO;
+}
+
+export interface LoginOtpChallengePayload {
+  otpRequired: true;
+  otpToken: string;
+  email: string;
+  senderEmail: string;
+  expiresInSeconds: number;
+  devOtp?: string;
+}
+
 export const authApi = {
   login: (email: string, password: string) =>
-    apiRequest<{ accessToken: string; csrfToken: string; user: UserSummaryDTO }>(
+    apiRequest<LoginSessionPayload | LoginOtpChallengePayload>(
       '/auth/login',
       {
         method: 'POST',
         body: JSON.stringify({ email, password }),
+        skipAuthRefresh: true,
+      },
+    ),
+  verifyLoginOtp: (otpToken: string, otp: string) =>
+    apiRequest<LoginSessionPayload>(
+      '/auth/verify-login-otp',
+      {
+        method: 'POST',
+        body: JSON.stringify({ otpToken, otp }),
+        skipAuthRefresh: true,
+      },
+    ),
+  resendLoginOtp: (otpToken: string) =>
+    apiRequest<LoginOtpChallengePayload>(
+      '/auth/resend-login-otp',
+      {
+        method: 'POST',
+        body: JSON.stringify({ otpToken }),
         skipAuthRefresh: true,
       },
     ),

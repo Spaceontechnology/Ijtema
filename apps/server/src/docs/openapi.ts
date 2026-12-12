@@ -91,7 +91,9 @@ export const openApiSpec = {
     '/faqs': { get: { summary: 'List published FAQs', responses: { '200': { description: 'OK' } } } },
     '/settings/public': { get: { summary: 'Get public site settings', responses: { '200': { description: 'OK' } } } },
     '/contact': { post: { summary: 'Submit contact enquiry', responses: { '201': { description: 'Created' } } } },
-    '/auth/login': { post: { summary: 'Sign in with email & password', responses: { '200': { description: 'Authenticated' } } } },
+    '/auth/login': { post: { summary: 'Sign in with email & password (or trigger Email OTP challenge)', responses: { '200': { description: 'Authenticated or OTP challenge issued' } } } },
+    '/auth/verify-login-otp': { post: { summary: 'Verify 6-digit login Email OTP and complete authentication', responses: { '200': { description: 'Authenticated' } } } },
+    '/auth/resend-login-otp': { post: { summary: 'Resend 6-digit login Email OTP from no-reply@ijtema.in', responses: { '200': { description: 'OTP resent' } } } },
     '/auth/refresh': { post: { summary: 'Rotate refresh token & issue new access token', responses: { '200': { description: 'Refreshed' } } } },
     '/auth/logout': { post: { summary: 'Revoke refresh session', responses: { '200': { description: 'Logged out' } } } },
     '/auth/me': { get: { summary: 'Get authenticated admin profile', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },
@@ -173,8 +175,11 @@ export const openApiSpec = {
     '/admin/roles': { get: { summary: 'List RBAC roles and permissions', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },
     '/admin/activity-logs': { get: { summary: 'List audit logs', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },
     '/admin/settings': {
-      get: { summary: 'Get global settings', security: bearerSecurity, responses: { '200': { description: 'OK' } } },
-      patch: { summary: 'Update global settings', security: bearerSecurity, responses: { '200': { description: 'Updated' } } },
+      get: { summary: 'Get global settings and masked SMTP config', security: bearerSecurity, responses: { '200': { description: 'OK' } } },
+      patch: { summary: 'Update global website and SMTP settings', security: bearerSecurity, responses: { '200': { description: 'Updated' } } },
+    },
+    '/admin/settings/test-email': {
+      post: { summary: 'Verify SMTP credentials and send a test email', security: bearerSecurity, responses: { '200': { description: 'Test email sent' }, '400': { description: 'SMTP failed' } } },
     },
   },
 };

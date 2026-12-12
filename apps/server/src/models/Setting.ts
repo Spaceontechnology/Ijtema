@@ -27,6 +27,13 @@ export interface ISetting extends Document {
   };
   maintenanceMode: boolean;
   maintenanceMessage?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
+  smtpUser?: string;
+  smtpPassEncrypted?: string;
+  smtpFrom?: string;
+  loginOtpEnabled?: boolean;
 }
 
 const settingSchema = new Schema<ISetting>(
@@ -74,6 +81,13 @@ const settingSchema = new Schema<ISetting>(
       type: String,
       default: 'Portal maintenance is underway. Important updates will resume shortly.',
     },
+    smtpHost: { type: String, default: '', select: false },
+    smtpPort: { type: Number, default: 587, select: false },
+    smtpSecure: { type: Boolean, default: false, select: false },
+    smtpUser: { type: String, default: '', select: false },
+    smtpPassEncrypted: { type: String, default: '', select: false },
+    smtpFrom: { type: String, default: 'Ijtema India <no-reply@ijtema.in>', select: false },
+    loginOtpEnabled: { type: Boolean, default: true, select: false },
   },
   { timestamps: true },
 );

@@ -259,6 +259,22 @@ export interface PublicSettingsDTO {
   maintenanceMessage?: string;
 }
 
+export interface AdminSmtpConfigDTO {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  from: string;
+  hasPassword: boolean;
+  configured: boolean;
+  loginOtpEnabled: boolean;
+  source: 'database' | 'env' | 'none';
+}
+
+export interface AdminSettingsDTO extends PublicSettingsDTO {
+  smtp?: AdminSmtpConfigDTO;
+}
+
 export interface UserSummaryDTO {
   _id: string;
   name: string;

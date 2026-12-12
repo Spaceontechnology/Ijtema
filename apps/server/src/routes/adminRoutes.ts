@@ -121,3 +121,4 @@ adminRouter.patch('/roles/:id', requirePermission('roles:manage'), asyncHandler(
 adminRouter.get('/activity-logs', requirePermission('logs:view'), asyncHandler(contentCtrl.adminListActivityLogs));
 adminRouter.get('/settings', requirePermission('settings:manage'), asyncHandler(contentCtrl.adminGetSettings));
 adminRouter.patch('/settings', requirePermission('settings:manage'), asyncHandler(contentCtrl.adminUpdateSettings));
+adminRouter.post('/settings/test-email', requirePermission('settings:manage'), asyncHandler(contentCtrl.adminSendTestEmail));

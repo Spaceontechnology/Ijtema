@@ -19,6 +19,10 @@ export interface IUser extends Document {
   twoFactorEnabled: boolean;
   revokedPermissions: string[];
   lastLoginAt?: Date;
+  loginOtpHash?: string;
+  loginOtpExpiresAt?: Date;
+  loginOtpAttempts?: number;
+  loginOtpTokenId?: string;
   resetPasswordTokenHash?: string;
   resetPasswordExpiresAt?: Date;
   refreshTokens: IRefreshTokenEntry[];
@@ -37,6 +41,10 @@ const userSchema = new Schema<IUser>(
     twoFactorEnabled: { type: Boolean, default: false },
     revokedPermissions: [{ type: String, trim: true }],
     lastLoginAt: { type: Date },
+    loginOtpHash: { type: String, select: false },
+    loginOtpExpiresAt: { type: Date, select: false },
+    loginOtpAttempts: { type: Number, default: 0, select: false },
+    loginOtpTokenId: { type: String, select: false },
     resetPasswordTokenHash: { type: String, select: false },
     resetPasswordExpiresAt: { type: Date, select: false },
     refreshTokens: {

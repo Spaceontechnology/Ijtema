@@ -5,11 +5,13 @@ import type { Request, Response } from 'express';
 import {
   forgotPasswordSchema,
   loginSchema,
+  resendLoginOtpSchema,
   resetPasswordSchema,
+  verifyLoginOtpSchema,
 } from '@ijtema/shared';
 import { env } from '../config/env.js';
-import { sendMail } from '../config/mailer.js';
-import { User, type IRole } from '../models/index.js';
+import { resolveSmtpConfig, sendMail } from '../config/mailer.js';
+import { User, type IRole, type IUser } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
 import { recordActivityLog } from '../utils/audit.js';
 import { resolveEffectivePermissions } from '../middleware/auth.js';
@@ -66,32 +68,38 @@ function clearAuthCookies(res: Response): void {
   res.clearCookie('csrf_token', commonCookieOptions);
 }
 
-export async function login(req: Request, res: Response): Promise<void> {
-  const input = loginSchema.parse(req.body);
-  const user = await User.findOne({ email: input.email.toLowerCase() })
-    .select('+passwordHash +refreshTokens')
-    .populate('role')
-    .populate('assignedStates', 'name slug code')
-    .populate('assignedDistricts', 'name slug');
+function maskEmail(email: string): string {
+  const [local = '', domain = ''] = email.split('@');
+  if (!local || !domain) return email;
+  const visible = local.length <= 2 ? local.slice(0, 1) : `${local.slice(0, 2)}${'*'.repeat(Math.min(5, local.length - 2))}`;
+  return `${visible}@${domain}`;
+}
 
-  if (!user || !user.isActive) {
-    throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
-  }
+function extractSenderEmail(fromHeader: string): string {
+  const match = fromHeader.match(/<([^>]+)>/);
+  return match ? match[1] : fromHeader;
+}
 
-  const valid = await bcrypt.compare(input.password, user.passwordHash);
-  if (!valid) {
-    throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
-  }
+function constantTimeHashEquals(rawValue: string, expectedHexHash: string): boolean {
+  const actual = Buffer.from(hashToken(rawValue), 'hex');
+  const expected = Buffer.from(expectedHexHash, 'hex');
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}
 
+async function issueSessionResponse(
+  req: Request,
+  res: Response,
+  user: IUser,
+  summary: string,
+): Promise<void> {
   const familyId = crypto.randomUUID();
   const accessToken = signAccessToken(String(user._id));
   const refreshToken = signRefreshToken(String(user._id), familyId);
   const csrfToken = crypto.randomBytes(24).toString('hex');
 
   const now = new Date();
-  const activeTokens = (user.refreshTokens ?? []).filter(
-    (t) => t.expiresAt > now,
-  );
+  const activeTokens = (user.refreshTokens ?? []).filter((t) => t.expiresAt > now);
   activeTokens.push({
     tokenHash: hashToken(refreshToken),
     familyId,
@@ -114,7 +122,7 @@ export async function login(req: Request, res: Response): Promise<void> {
     action: 'auth.login',
     entityType: 'User',
     entityId: String(user._id),
-    summary: `${user.name} signed in to the admin panel`,
+    summary,
   });
 
   res.json({
@@ -144,6 +152,182 @@ export async function login(req: Request, res: Response): Promise<void> {
         lastLoginAt: user.lastLoginAt,
       },
     },
+  });
+}
+
+async function createAndSendLoginOtp(user: IUser) {
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  const challengeId = crypto.randomUUID();
+  const ttlMinutes = 10;
+
+  user.loginOtpHash = hashToken(otp);
+  user.loginOtpExpiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+  user.loginOtpAttempts = 0;
+  user.loginOtpTokenId = challengeId;
+  await user.save();
+
+  const otpToken = jwt.sign(
+    { sub: String(user._id), type: 'login_otp', jti: challengeId },
+    env.jwtAccessSecret,
+    { expiresIn: `${ttlMinutes}m` },
+  );
+
+  const smtpCfg = await resolveSmtpConfig();
+  const senderFrom = smtpCfg.from || env.smtp.from || 'Ijtema India <no-reply@ijtema.in>';
+  const senderEmail = extractSenderEmail(senderFrom);
+
+  await sendMail({
+    from: senderFrom,
+    to: user.email,
+    subject: 'Ijtema India Admin Login Verification Code (OTP)',
+    text: `Assalamu Alaikum ${user.name},\n\nYour Ijtema India Admin verification code is: ${otp}\n\nThis code expires in ${ttlMinutes} minutes. If you did not request this login, please ignore this email.\n\nSent from ${senderEmail}`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;border-radius:12px;">
+      <p style="margin:0 0 12px;color:#064E3B;font-weight:700;font-size:18px;">Ijtema India Admin Verification</p>
+      <p style="margin:0 0 16px;color:#334155;font-size:14px;">Assalamu Alaikum ${user.name}, use the following one-time verification code to complete your sign in:</p>
+      <div style="background:#F8FAF9;border:1px solid #CBD5E1;border-radius:10px;padding:16px;text-align:center;font-size:28px;font-weight:700;letter-spacing:8px;color:#064E3B;">${otp}</div>
+      <p style="margin:16px 0 0;color:#475569;font-size:12px;">This code expires in ${ttlMinutes} minutes. Do not share it with anyone.</p>
+      <p style="margin:8px 0 0;color:#64748B;font-size:12px;">Sent from ${senderEmail}</p>
+    </div>`,
+  });
+
+  return {
+    otpRequired: true as const,
+    otpToken,
+    email: maskEmail(user.email),
+    senderEmail,
+    expiresInSeconds: ttlMinutes * 60,
+    ...(env.nodeEnv === 'development' && !smtpCfg.configured ? { devOtp: otp } : {}),
+  };
+}
+
+export async function login(req: Request, res: Response): Promise<void> {
+  const input = loginSchema.parse(req.body);
+  const user = await User.findOne({ email: input.email.toLowerCase() })
+    .select('+passwordHash +refreshTokens')
+    .populate('role')
+    .populate('assignedStates', 'name slug code')
+    .populate('assignedDistricts', 'name slug');
+
+  if (!user || !user.isActive) {
+    throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
+  }
+
+  const valid = await bcrypt.compare(input.password, user.passwordHash);
+  if (!valid) {
+    throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
+  }
+
+  const smtpCfg = await resolveSmtpConfig();
+  const shouldRequireOtp =
+    env.loginOtpEnabled ||
+    (!env.loginOtpDisabled && ((smtpCfg.configured && smtpCfg.loginOtpEnabled) || user.twoFactorEnabled));
+
+  if (shouldRequireOtp) {
+    const challenge = await createAndSendLoginOtp(user);
+    res.json({
+      success: true,
+      message: `Verification OTP sent from ${challenge.senderEmail} to ${challenge.email}`,
+      data: challenge,
+    });
+    return;
+  }
+
+  await issueSessionResponse(req, res, user, `${user.name} signed in to the admin panel`);
+}
+
+export async function verifyLoginOtp(req: Request, res: Response): Promise<void> {
+  const input = verifyLoginOtpSchema.parse(req.body);
+
+  let decoded: { sub: string; type?: string; jti?: string };
+  try {
+    decoded = jwt.verify(input.otpToken, env.jwtAccessSecret) as {
+      sub: string;
+      type?: string;
+      jti?: string;
+    };
+  } catch {
+    throw new AppError(401, 'OTP session expired. Please sign in again.', 'OTP_EXPIRED');
+  }
+
+  if (decoded.type !== 'login_otp' || !decoded.jti) {
+    throw new AppError(401, 'Invalid OTP verification session', 'INVALID_OTP_SESSION');
+  }
+
+  const user = await User.findById(decoded.sub)
+    .select('+loginOtpHash +loginOtpExpiresAt +loginOtpAttempts +loginOtpTokenId +refreshTokens')
+    .populate('role')
+    .populate('assignedStates', 'name slug code')
+    .populate('assignedDistricts', 'name slug');
+
+  if (!user || !user.isActive) {
+    throw new AppError(401, 'Account unavailable', 'UNAUTHORIZED');
+  }
+
+  if (
+    !user.loginOtpHash ||
+    !user.loginOtpExpiresAt ||
+    user.loginOtpTokenId !== decoded.jti ||
+    user.loginOtpExpiresAt <= new Date()
+  ) {
+    throw new AppError(400, 'Verification OTP has expired. Please request a new code.', 'OTP_EXPIRED');
+  }
+
+  const attempts = user.loginOtpAttempts ?? 0;
+  if (attempts >= 5) {
+    user.loginOtpHash = undefined;
+    user.loginOtpExpiresAt = undefined;
+    user.loginOtpTokenId = undefined;
+    await user.save();
+    throw new AppError(429, 'Too many invalid OTP attempts. Please sign in again.', 'OTP_MAX_ATTEMPTS');
+  }
+
+  if (!constantTimeHashEquals(input.otp, user.loginOtpHash)) {
+    user.loginOtpAttempts = attempts + 1;
+    await user.save();
+    throw new AppError(401, 'Incorrect verification code. Please check your email and try again.', 'INVALID_OTP');
+  }
+
+  user.loginOtpHash = undefined;
+  user.loginOtpExpiresAt = undefined;
+  user.loginOtpAttempts = 0;
+  user.loginOtpTokenId = undefined;
+
+  await issueSessionResponse(
+    req,
+    res,
+    user,
+    `${user.name} signed in to the admin panel with Email OTP`,
+  );
+}
+
+export async function resendLoginOtp(req: Request, res: Response): Promise<void> {
+  const input = resendLoginOtpSchema.parse(req.body);
+
+  let decoded: { sub: string; type?: string; jti?: string };
+  try {
+    decoded = jwt.verify(input.otpToken, env.jwtAccessSecret) as {
+      sub: string;
+      type?: string;
+      jti?: string;
+    };
+  } catch {
+    throw new AppError(401, 'OTP session expired. Please sign in again.', 'OTP_EXPIRED');
+  }
+
+  if (decoded.type !== 'login_otp' || !decoded.jti) {
+    throw new AppError(401, 'Invalid OTP verification session', 'INVALID_OTP_SESSION');
+  }
+
+  const user = await User.findById(decoded.sub).select('+loginOtpTokenId');
+  if (!user || !user.isActive || user.loginOtpTokenId !== decoded.jti) {
+    throw new AppError(401, 'OTP session expired. Please sign in again.', 'OTP_EXPIRED');
+  }
+
+  const challenge = await createAndSendLoginOtp(user);
+  res.json({
+    success: true,
+    message: `A new verification OTP has been sent from ${challenge.senderEmail} to ${challenge.email}`,
+    data: challenge,
   });
 }
 

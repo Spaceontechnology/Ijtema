@@ -14,6 +14,18 @@ export const loginSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
+export const verifyLoginOtpSchema = z.object({
+  otpToken: z.string().min(20, 'Verification session token is required'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+});
+
+export const resendLoginOtpSchema = z.object({
+  otpToken: z.string().min(20, 'Verification session token is required'),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
 });
@@ -282,6 +294,54 @@ export const pageUpsertSchema = z.object({
         content: z.string().max(50000).optional(),
       }),
     )
+    .optional(),
+});
+
+export const testEmailSchema = z.object({
+  to: z.string().trim().email('Enter a valid recipient email address'),
+  host: z.string().trim().max(200).optional(),
+  port: z.coerce.number().int().min(1).max(65535).optional(),
+  secure: z.boolean().optional(),
+  user: z.string().trim().max(200).optional(),
+  pass: z.string().max(300).optional(),
+  from: z.string().trim().max(200).optional(),
+});
+
+export const adminSettingsUpdateSchema = z.object({
+  siteName: z.string().trim().min(2).max(120).optional(),
+  tagline: z.string().trim().max(240).optional(),
+  logoUrl: z.string().trim().max(500).optional(),
+  faviconUrl: z.string().trim().max(500).optional(),
+  primaryColor: z.string().trim().max(40).optional(),
+  secondaryColor: z.string().trim().max(40).optional(),
+  accentColor: z.string().trim().max(40).optional(),
+  contactEmail: z.string().trim().email().optional().or(z.literal('')),
+  contactPhone: z.string().trim().max(40).optional(),
+  helplineNote: z.string().trim().max(240).optional(),
+  address: z.string().trim().max(300).optional(),
+  footerDescription: z.string().trim().max(500).optional(),
+  copyrightText: z.string().trim().max(240).optional(),
+  developerCredit: z.string().trim().max(240).optional(),
+  socialLinks: z
+    .object({
+      whatsapp: z.string().trim().max(300).optional(),
+      telegram: z.string().trim().max(300).optional(),
+      youtube: z.string().trim().max(300).optional(),
+    })
+    .optional(),
+  maintenanceMode: z.boolean().optional(),
+  maintenanceMessage: z.string().trim().max(400).optional(),
+  smtp: z
+    .object({
+      host: z.string().trim().max(200).optional(),
+      port: z.coerce.number().int().min(1).max(65535).optional(),
+      secure: z.boolean().optional(),
+      user: z.string().trim().max(200).optional(),
+      pass: z.string().max(300).optional(),
+      from: z.string().trim().max(200).optional(),
+      loginOtpEnabled: z.boolean().optional(),
+      clearPassword: z.boolean().optional(),
+    })
     .optional(),
 });
 

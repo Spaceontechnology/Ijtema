@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../app.js';
 import { connectDatabase, disconnectDatabase } from '../config/db.js';
 import { env } from '../config/env.js';
+import * as mailerModule from '../config/mailer.js';
 import { District, EventCategory, State } from '../models/index.js';
 import { ensureSeeded } from '../seeders/seed.js';
 
@@ -284,5 +285,143 @@ describe('Ijtema India REST API', () => {
       .get('/api/v1/admin/events')
       .set('Authorization', `Bearer ${scopedToken}`);
     expect(afterDeleteRes.status).toBe(401);
+  });
+
+  it('sends login Email OTP from no-reply@ijtema.in and completes verification flow', async () => {
+    const prevOtpFlag = env.loginOtpEnabled;
+    const capturedMails: Array<{ from?: string; to: string; text: string }> = [];
+    const mailSpy = vi
+      .spyOn(mailerModule, 'sendMail')
+      .mockImplementation(async (params) => {
+        capturedMails.push({ from: params.from, to: params.to, text: params.text });
+      });
+
+    try {
+      env.loginOtpEnabled = true;
+
+      const loginRes = await request(app).post('/api/v1/auth/login').send({
+        email: env.adminSetupEmail,
+        password: env.adminSetupPassword,
+      });
+      expect(loginRes.status).toBe(200);
+      expect(loginRes.body.data.otpRequired).toBe(true);
+      expect(loginRes.body.data.senderEmail).toBe('no-reply@ijtema.in');
+      expect(loginRes.body.data.devOtp).toBeUndefined();
+      expect(capturedMails).toHaveLength(1);
+      expect(capturedMails[0].from).toContain('no-reply@ijtema.in');
+
+      const firstOtp = capturedMails[0].text.match(/\b(\d{6})\b/)?.[1];
+      expect(firstOtp).toBeTruthy();
+
+      const badOtpRes = await request(app).post('/api/v1/auth/verify-login-otp').send({
+        otpToken: loginRes.body.data.otpToken,
+        otp: firstOtp === '000000' ? '111111' : '000000',
+      });
+      expect(badOtpRes.status).toBe(401);
+      expect(badOtpRes.body.code).toBe('INVALID_OTP');
+
+      const resendRes = await request(app).post('/api/v1/auth/resend-login-otp').send({
+        otpToken: loginRes.body.data.otpToken,
+      });
+      expect(resendRes.status).toBe(200);
+      expect(resendRes.body.data.otpRequired).toBe(true);
+      expect(capturedMails).toHaveLength(2);
+
+      const secondOtp = capturedMails[1].text.match(/\b(\d{6})\b/)?.[1];
+      expect(secondOtp).toBeTruthy();
+
+      const verifyRes = await request(app).post('/api/v1/auth/verify-login-otp').send({
+        otpToken: resendRes.body.data.otpToken,
+        otp: secondOtp,
+      });
+      expect(verifyRes.status).toBe(200);
+      expect(verifyRes.body.data.accessToken).toBeTruthy();
+      expect(verifyRes.body.data.csrfToken).toBeTruthy();
+      expect(verifyRes.body.data.user.email).toBe(env.adminSetupEmail);
+    } finally {
+      env.loginOtpEnabled = prevOtpFlag;
+      mailSpy.mockRestore();
+    }
+  });
+
+  it('allows first-time password login, stores encrypted SMTP in admin settings, and activates Email OTP without exposing secrets', async () => {
+    // 1. First-time login succeeds directly without OTP when no SMTP is configured
+    const firstLogin = await request(app).post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(firstLogin.status).toBe(200);
+    expect(firstLogin.body.data.otpRequired).toBeUndefined();
+    const token = firstLogin.body.data.accessToken;
+
+    const capturedMails: Array<{ from?: string; to: string; text: string }> = [];
+    const mailSpy = vi
+      .spyOn(mailerModule, 'sendMail')
+      .mockImplementation(async (params) => {
+        capturedMails.push({ from: params.from, to: params.to, text: params.text });
+      });
+
+    try {
+      // 2. Save SMTP credentials in Admin Panel -> Website Settings
+      const saveRes = await request(app)
+        .patch('/api/v1/admin/settings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          smtp: {
+            host: 'smtp.ijtema.in',
+            port: 465,
+            secure: true,
+            user: 'no-reply@ijtema.in',
+            pass: 'SmtpMailboxSecret!2026',
+            from: 'Ijtema India <no-reply@ijtema.in>',
+            loginOtpEnabled: true,
+          },
+        });
+      expect(saveRes.status).toBe(200);
+      expect(saveRes.body.data.smtp.configured).toBe(true);
+      expect(saveRes.body.data.smtp.hasPassword).toBe(true);
+      expect(saveRes.body.data.smtp.source).toBe('database');
+      expect(saveRes.body.data.smtp.pass).toBeUndefined();
+      expect(saveRes.body.data.smtpPassEncrypted).toBeUndefined();
+
+      // 3. Public settings must never expose any SMTP fields
+      const publicRes = await request(app).get('/api/v1/settings/public');
+      expect(publicRes.status).toBe(200);
+      expect(publicRes.body.data.smtpHost).toBeUndefined();
+      expect(publicRes.body.data.smtpPassEncrypted).toBeUndefined();
+
+      // 4. Subsequent login automatically requires Email OTP via stored SMTP config
+      const otpLogin = await request(app).post('/api/v1/auth/login').send({
+        email: env.adminSetupEmail,
+        password: env.adminSetupPassword,
+      });
+      expect(otpLogin.status).toBe(200);
+      expect(otpLogin.body.data.otpRequired).toBe(true);
+      expect(otpLogin.body.data.senderEmail).toBe('no-reply@ijtema.in');
+      expect(capturedMails).toHaveLength(1);
+
+      const otp = capturedMails[0].text.match(/\b(\d{6})\b/)?.[1];
+      expect(otp).toBeTruthy();
+
+      const verified = await request(app).post('/api/v1/auth/verify-login-otp').send({
+        otpToken: otpLogin.body.data.otpToken,
+        otp,
+      });
+      expect(verified.status).toBe(200);
+      expect(verified.body.data.accessToken).toBeTruthy();
+    } finally {
+      await request(app)
+        .patch('/api/v1/admin/settings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          smtp: {
+            host: '',
+            user: '',
+            clearPassword: true,
+            loginOtpEnabled: true,
+          },
+        });
+      mailSpy.mockRestore();
+    }
   });
 });
