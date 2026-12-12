@@ -194,19 +194,73 @@ async function createAndSendLoginOtp(user: IUser) {
   const smtpCfg = await resolveSmtpConfig();
   const senderFrom = smtpCfg.from || env.smtp.from || 'Ijtema India <no-reply@ijtema.in>';
   const senderEmail = extractSenderEmail(senderFrom);
+  const siteUrl = (env.publicSiteUrl || 'https://ijtema.in').replace(/\/$/, '');
 
   await sendMail({
     from: senderFrom,
     to: user.email,
-    subject: 'Ijtema India Admin Login Verification Code (OTP)',
-    text: `Assalamu Alaikum ${user.name},\n\nYour Ijtema India Admin verification code is: ${otp}\n\nThis code expires in ${ttlMinutes} minutes. If you did not request this login, please ignore this email.\n\nSent from ${senderEmail}`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;border-radius:12px;">
-      <p style="margin:0 0 12px;color:#064E3B;font-weight:700;font-size:18px;">Ijtema India Admin Verification</p>
-      <p style="margin:0 0 16px;color:#334155;font-size:14px;">Assalamu Alaikum ${user.name}, use the following one-time verification code to complete your sign in:</p>
-      <div style="background:#F8FAF9;border:1px solid #CBD5E1;border-radius:10px;padding:16px;text-align:center;font-size:28px;font-weight:700;letter-spacing:8px;color:#064E3B;">${otp}</div>
-      <p style="margin:16px 0 0;color:#475569;font-size:12px;">This code expires in ${ttlMinutes} minutes. Do not share it with anyone.</p>
-      <p style="margin:8px 0 0;color:#64748B;font-size:12px;">Sent from ${senderEmail}</p>
-    </div>`,
+    subject: 'Verify your login - Ijtema India Security',
+    text: `Ijtema India Security\n\nVerify your login\n\nBelow is your one time passcode:\n\n${otp}\n\nValid for ${ttlMinutes} minutes.\n\nWe're here to help if you need it. Visit ${siteUrl} for more info or contact us at ${siteUrl}/contact.\n\n- Ijtema India Security`,
+    html: `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:24px 12px;background-color:#F4F4F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#161616;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#FFFFFF;padding:40px 44px;text-align:left;">
+            <tr>
+              <td style="padding-bottom:28px;">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td style="vertical-align:middle;padding-right:10px;">
+                      <img src="${siteUrl}/icons/logo-mark.png" alt="Ijtema India" width="24" height="24" style="display:block;border:0;width:24px;height:24px;" />
+                    </td>
+                    <td style="vertical-align:middle;font-size:16px;font-weight:500;color:#1B3B48;">
+                      Ijtema India Security
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:26px;line-height:1.25;font-weight:700;color:#161616;padding-bottom:22px;">
+                Verify your login
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:15px;line-height:1.5;color:#262626;padding-bottom:18px;">
+                Below is your one time passcode:
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:22px;line-height:1.3;font-weight:500;letter-spacing:2px;color:#161616;padding-bottom:26px;">
+                ${otp}
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:15px;line-height:1.55;color:#262626;padding-bottom:24px;">
+                We're here to help if you need it. Visit
+                <a href="${siteUrl}" style="color:#161616;text-decoration:underline;">Ijtema India</a>
+                for more info or
+                <a href="${siteUrl}/contact" style="color:#161616;text-decoration:underline;">contact us</a>.
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:15px;line-height:1.5;color:#262626;padding-bottom:18px;">
+                - Ijtema India Security
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;line-height:1.5;color:#64748B;border-top:1px solid #EAEAEA;padding-top:14px;">
+                This passcode expires in ${ttlMinutes} minutes. Sent from ${senderEmail}.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`,
   });
 
   return {
