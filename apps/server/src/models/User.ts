@@ -5,6 +5,9 @@ export interface IRefreshTokenEntry {
   familyId: string;
   expiresAt: Date;
   createdAt: Date;
+  userAgent?: string;
+  ip?: string;
+  lastUsedAt?: Date;
 }
 
 export interface IUser extends Document {
@@ -19,6 +22,10 @@ export interface IUser extends Document {
   twoFactorEnabled: boolean;
   revokedPermissions: string[];
   lastLoginAt?: Date;
+  lastActiveAt?: Date;
+  failedLoginAttempts?: number;
+  lockUntil?: Date;
+  lastOtpSentAt?: Date;
   loginOtpHash?: string;
   loginOtpExpiresAt?: Date;
   loginOtpAttempts?: number;
@@ -41,6 +48,10 @@ const userSchema = new Schema<IUser>(
     twoFactorEnabled: { type: Boolean, default: false },
     revokedPermissions: [{ type: String, trim: true }],
     lastLoginAt: { type: Date },
+    lastActiveAt: { type: Date },
+    failedLoginAttempts: { type: Number, default: 0, select: false },
+    lockUntil: { type: Date, select: false },
+    lastOtpSentAt: { type: Date, select: false },
     loginOtpHash: { type: String, select: false },
     loginOtpExpiresAt: { type: Date, select: false },
     loginOtpAttempts: { type: Number, default: 0, select: false },
@@ -54,6 +65,9 @@ const userSchema = new Schema<IUser>(
           familyId: { type: String, required: true },
           expiresAt: { type: Date, required: true },
           createdAt: { type: Date, default: Date.now },
+          userAgent: { type: String },
+          ip: { type: String },
+          lastUsedAt: { type: Date },
         },
       ],
       default: [],

@@ -91,11 +91,13 @@ export const openApiSpec = {
     '/faqs': { get: { summary: 'List published FAQs', responses: { '200': { description: 'OK' } } } },
     '/settings/public': { get: { summary: 'Get public site settings', responses: { '200': { description: 'OK' } } } },
     '/contact': { post: { summary: 'Submit contact enquiry', responses: { '201': { description: 'Created' } } } },
+    '/analytics/visit': { post: { summary: 'Track anonymous public portal visit and active heartbeat', responses: { '200': { description: 'Tracked' } } } },
     '/auth/login': { post: { summary: 'Sign in with email & password (or trigger Email OTP challenge)', responses: { '200': { description: 'Authenticated or OTP challenge issued' } } } },
     '/auth/verify-login-otp': { post: { summary: 'Verify 6-digit login Email OTP and complete authentication', responses: { '200': { description: 'Authenticated' } } } },
     '/auth/resend-login-otp': { post: { summary: 'Resend 6-digit login Email OTP from no-reply@ijtema.in', responses: { '200': { description: 'OTP resent' } } } },
     '/auth/refresh': { post: { summary: 'Rotate refresh token & issue new access token', responses: { '200': { description: 'Refreshed' } } } },
     '/auth/logout': { post: { summary: 'Revoke refresh session', responses: { '200': { description: 'Logged out' } } } },
+    '/auth/logout-all': { post: { summary: 'Sign out of all active devices and invalidate all refresh tokens', security: bearerSecurity, responses: { '200': { description: 'Logged out everywhere' } } } },
     '/auth/me': { get: { summary: 'Get authenticated admin profile', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },
     '/auth/forgot-password': { post: { summary: 'Request admin password reset link', responses: { '200': { description: 'Accepted' } } } },
     '/auth/reset-password': { post: { summary: 'Complete admin password reset with token', responses: { '200': { description: 'Reset complete' } } } },
@@ -171,6 +173,9 @@ export const openApiSpec = {
     '/admin/users/{id}': {
       patch: { summary: 'Update admin user role, status, scope, or revoked permissions', security: bearerSecurity, responses: { '200': { description: 'Updated' } } },
       delete: { summary: 'Remove admin user permanently', security: bearerSecurity, responses: { '200': { description: 'Deleted' } } },
+    },
+    '/admin/users/{id}/revoke-sessions': {
+      post: { summary: 'Revoke all active sessions for a user', security: bearerSecurity, responses: { '200': { description: 'Sessions revoked' } } },
     },
     '/admin/roles': { get: { summary: 'List RBAC roles and permissions', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },
     '/admin/activity-logs': { get: { summary: 'List audit logs', security: bearerSecurity, responses: { '200': { description: 'OK' } } } },

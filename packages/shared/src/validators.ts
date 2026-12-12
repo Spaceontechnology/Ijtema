@@ -26,6 +26,12 @@ export const resendLoginOtpSchema = z.object({
   otpToken: z.string().min(20, 'Verification session token is required'),
 });
 
+export const visitorVisitSchema = z.object({
+  visitorId: z.string().trim().min(8).max(80),
+  path: z.string().trim().min(1).max(300),
+  isPageView: z.boolean().default(true),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
 });

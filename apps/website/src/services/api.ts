@@ -157,4 +157,9 @@ export const publicApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  trackVisit: (payload: { visitorId: string; path: string; isPageView: boolean }) =>
+    fetchJson<{ tracked: boolean }>('/analytics/visit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

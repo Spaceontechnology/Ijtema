@@ -1,13 +1,23 @@
 import type { Request, Response } from 'express';
-import { eventUpsertSchema } from '@ijtema/shared';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc.js';
+import timezone from 'dayjs/plugin/timezone.js';
+import { APP_TIMEZONE, eventUpsertSchema } from '@ijtema/shared';
 import {
   ActivityLog,
   Announcement,
   District,
   IjtemaEvent,
   Notification,
+  PageDailyStat,
   State,
+  User,
+  VisitorSession,
+  type IRole,
 } from '../models/index.js';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 import {
   assertCanAccessEvent,
   assertCanWriteStateDistrict,
@@ -57,6 +67,12 @@ async function generateUniqueSlug(baseTitle: string, excludeId?: string): Promis
 
 export async function getDashboard(req: Request, res: Response): Promise<void> {
   const now = new Date();
+  const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+  const todayIst = dayjs(now).tz(APP_TIMEZONE);
+  const todayKey = todayIst.format('YYYY-MM-DD');
+  const last7Keys = Array.from({ length: 7 }, (_, idx) =>
+    todayIst.subtract(6 - idx, 'day').format('YYYY-MM-DD'),
+  );
   const scope = buildEventScopeFilter(req.user!);
 
   const [
@@ -66,6 +82,13 @@ export async function getDashboard(req: Request, res: Response): Promise<void> {
     recentAnnouncements,
     recentActivity,
     unreadNotifications,
+    activeVisitorsNow,
+    activeVisitorsRaw,
+    todaySessions,
+    recentSessions7d,
+    totalPageViewsAgg,
+    topPagesRaw,
+    activeAdminsRaw,
   ] = await Promise.all([
     IjtemaEvent.find({
       ...scope,
@@ -83,6 +106,22 @@ export async function getDashboard(req: Request, res: Response): Promise<void> {
       .lean(),
     ActivityLog.find().sort({ createdAt: -1 }).limit(10).lean(),
     Notification.countDocuments({ isRead: false }),
+    VisitorSession.countDocuments({ lastSeenAt: { $gte: fiveMinutesAgo } }),
+    VisitorSession.find({ lastSeenAt: { $gte: fiveMinutesAgo } })
+      .select('visitorId lastPath deviceType pageViews lastSeenAt')
+      .sort({ lastSeenAt: -1 })
+      .limit(15)
+      .lean(),
+    VisitorSession.find({ dateKey: todayKey }).select('pageViews deviceType').lean(),
+    VisitorSession.find({ dateKey: { $in: last7Keys } }).select('dateKey pageViews').lean(),
+    PageDailyStat.aggregate([{ $group: { _id: null, total: { $sum: '$views' } } }]),
+    PageDailyStat.find({ dateKey: todayKey }).sort({ views: -1 }).limit(6).lean(),
+    User.find({ isActive: true, lastActiveAt: { $gte: fiveMinutesAgo } })
+      .select('+refreshTokens name email role lastActiveAt')
+      .populate('role', 'name slug')
+      .sort({ lastActiveAt: -1 })
+      .limit(12)
+      .lean(),
   ]);
 
   const serialized = allScopedEvents.map((e) => serializeEvent(e, { now }));
@@ -104,6 +143,43 @@ export async function getDashboard(req: Request, res: Response): Promise<void> {
     else if (lc === 'postponed' || lc === 'cancelled') postponedOrCancelled += 1;
   }
 
+  const deviceBreakdown = { mobile: 0, desktop: 0, tablet: 0 };
+  let todayPageViews = 0;
+  for (const sess of todaySessions) {
+    todayPageViews += sess.pageViews ?? 0;
+    if (sess.deviceType === 'mobile') deviceBreakdown.mobile += 1;
+    else if (sess.deviceType === 'tablet') deviceBreakdown.tablet += 1;
+    else deviceBreakdown.desktop += 1;
+  }
+
+  const trendMap = new Map<string, { uniqueVisitors: number; pageViews: number }>(
+    last7Keys.map((k) => [k, { uniqueVisitors: 0, pageViews: 0 }]),
+  );
+  for (const sess of recentSessions7d) {
+    const entry = trendMap.get(sess.dateKey);
+    if (entry) {
+      entry.uniqueVisitors += 1;
+      entry.pageViews += sess.pageViews ?? 0;
+    }
+  }
+
+  const totalPageViews = Number(totalPageViewsAgg?.[0]?.total ?? todayPageViews);
+
+  const activeAdminsNow = activeAdminsRaw.map((u) => {
+    const role = u.role as unknown as IRole | undefined;
+    const activeSessions = Array.isArray(u.refreshTokens)
+      ? u.refreshTokens.filter((t) => new Date(t.expiresAt) > now).length
+      : 0;
+    return {
+      _id: String(u._id),
+      name: u.name,
+      email: u.email,
+      roleName: role?.name ?? 'Admin',
+      lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : now.toISOString(),
+      activeSessions,
+    };
+  });
+
   res.json({
     success: true,
     data: {
@@ -119,6 +195,27 @@ export async function getDashboard(req: Request, res: Response): Promise<void> {
         activeDistricts: activeDistrictsCount,
         unreadNotifications,
       },
+      visitorStats: {
+        activeVisitorsNow,
+        todayUniqueVisitors: todaySessions.length,
+        todayPageViews,
+        totalPageViews,
+        deviceBreakdown,
+        topPages: topPagesRaw.map((p) => ({ path: p.path, views: p.views })),
+        dailyTrend: last7Keys.map((date) => ({
+          date,
+          uniqueVisitors: trendMap.get(date)?.uniqueVisitors ?? 0,
+          pageViews: trendMap.get(date)?.pageViews ?? 0,
+        })),
+        activeVisitorsList: activeVisitorsRaw.map((v) => ({
+          visitorTag: `Visitor-${String(v.visitorId).slice(-6)}`,
+          lastPath: v.lastPath || '/',
+          deviceType: v.deviceType || 'desktop',
+          pageViews: v.pageViews ?? 1,
+          lastSeenAt: v.lastSeenAt ? new Date(v.lastSeenAt).toISOString() : now.toISOString(),
+        })),
+      },
+      activeAdminsNow,
       pendingApprovalList: serialized
         .filter((e) => e.publicationStatus === 'pending_approval')
         .slice(0, 5),

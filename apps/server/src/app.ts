@@ -106,9 +106,16 @@ export function createApp() {
   app.get('/sitemap.xml', asyncHandler(getSitemapXml));
   app.get('/robots.txt', getRobotsTxt);
 
+  const noStoreHeaders: express.RequestHandler = (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  };
+
   app.use('/api/v1', apiRateLimiter, publicRouter);
-  app.use('/api/v1/auth', authRouter);
-  app.use('/api/v1/admin', adminRouter);
+  app.use('/api/v1/auth', noStoreHeaders, authRouter);
+  app.use('/api/v1/admin', noStoreHeaders, adminRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

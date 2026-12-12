@@ -424,4 +424,77 @@ describe('Ijtema India REST API', () => {
       mailSpy.mockRestore();
     }
   });
+
+  it('tracks visitor visits, reports live active admins & visitors on dashboard, locks brute-force logins, and serves SEO sitemap', async () => {
+    // Track anonymous public visitor
+    const visitRes = await request(app).post('/api/v1/analytics/visit').send({
+      visitorId: 'visitor-test-123456',
+      path: '/ijtema',
+      isPageView: true,
+    });
+    expect(visitRes.status).toBe(200);
+    expect(visitRes.body.data.tracked).toBe(true);
+
+    // Log in as super admin and verify Cache-Control: no-store + dashboard live analytics
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.headers['cache-control']).toContain('no-store');
+    const token = loginRes.body.data.accessToken;
+
+    const dashRes = await request(app)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+    expect(dashRes.status).toBe(200);
+    expect(dashRes.headers['cache-control']).toContain('no-store');
+    expect(dashRes.body.data.visitorStats.activeVisitorsNow).toBeGreaterThanOrEqual(1);
+    expect(dashRes.body.data.visitorStats.activeVisitorsList.length).toBeGreaterThanOrEqual(1);
+    expect(dashRes.body.data.visitorStats.todayUniqueVisitors).toBeGreaterThanOrEqual(1);
+    expect(dashRes.body.data.visitorStats.todayPageViews).toBeGreaterThanOrEqual(1);
+    expect(dashRes.body.data.activeAdminsNow.length).toBeGreaterThanOrEqual(1);
+
+    // Brute-force lockout on a scoped user after 5 failed attempts -> 423 ACCOUNT_LOCKED
+    const gujarat = await State.findOne({ slug: 'gujarat' });
+    const lockUserRes = await request(app)
+      .post('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Lockout Test User',
+        email: 'locktest@ijtemaindia.org',
+        password: 'ValidPassword@2026!',
+        roleSlug: 'state_admin',
+        assignedStates: [String(gujarat!._id)],
+      });
+    expect(lockUserRes.status).toBe(201);
+
+    for (let i = 0; i < 4; i += 1) {
+      const failRes = await request(app).post('/api/v1/auth/login').send({
+        email: 'locktest@ijtemaindia.org',
+        password: 'WrongPassword123',
+      });
+      expect(failRes.status).toBe(401);
+    }
+
+    const fifthFail = await request(app).post('/api/v1/auth/login').send({
+      email: 'locktest@ijtemaindia.org',
+      password: 'WrongPassword123',
+    });
+    expect(fifthFail.status).toBe(423);
+    expect(fifthFail.body.code).toBe('ACCOUNT_LOCKED');
+
+    // Clean up test user
+    await request(app)
+      .delete(`/api/v1/admin/users/${lockUserRes.body.data._id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    // SEO sitemap & robots checks
+    const sitemapRes = await request(app).get('/sitemap.xml');
+    expect(sitemapRes.status).toBe(200);
+    expect(sitemapRes.text).toContain('<priority>1.0</priority>');
+    const robotsRes = await request(app).get('/robots.txt');
+    expect(robotsRes.status).toBe(200);
+    expect(robotsRes.text).toContain('Disallow: /admin');
+  });
 });

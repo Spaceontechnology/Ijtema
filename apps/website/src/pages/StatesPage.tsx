@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi } from '../services/api';
 import { DistrictCard, StateCard } from '../components/StateCard';
@@ -8,14 +8,18 @@ import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 import { UpcomingIjtemaCard } from '../components/UpcomingIjtemaCard';
 import { OngoingIjtemaCard } from '../components/OngoingIjtemaCard';
 import { CompletedIjtemaCard } from '../components/CompletedIjtemaCard';
+import { usePageSeo } from '../utils/seo';
 
 export function StatesPage() {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'state' | 'union_territory'>('all');
 
-  useEffect(() => {
-    document.title = 'States and Union Territories | Ijtema India';
-  }, []);
+  usePageSeo({
+    title: 'State-wise Tablighi Jamaat Ijtema Directory India | Ijtema India',
+    description:
+      'Browse Tablighi Jamaat Ijtema dates, district schedules, and venues across all 36 Indian states and union territories.',
+    canonicalPath: '/states',
+  });
 
   const statesQuery = useQuery({
     queryKey: ['public-states'],
@@ -108,11 +112,15 @@ export function StateDetailPage() {
 
   const payload = stateQuery.data?.data;
 
-  useEffect(() => {
-    if (payload?.state) {
-      document.title = `${payload.state.name} Ijtema Gatherings | Ijtema India`;
-    }
-  }, [payload]);
+  usePageSeo({
+    title: payload?.state
+      ? `${payload.state.name} Tablighi Jamaat Ijtema Dates & Venues | Ijtema India`
+      : 'State Tablighi Jamaat Ijtema | Ijtema India',
+    description: payload?.state
+      ? `View upcoming, ongoing, and completed Tablighi Jamaat Ijtema gatherings, districts, and venues in ${payload.state.name}.`
+      : 'State-wise Tablighi Jamaat Ijtema gatherings and IST schedules.',
+    canonicalPath: `/states/${slug}`,
+  });
 
   if (stateQuery.isLoading) {
     return (

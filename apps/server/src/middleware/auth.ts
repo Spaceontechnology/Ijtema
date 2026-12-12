@@ -77,6 +77,11 @@ export async function authenticate(
     return next(new AppError(403, 'User role configuration missing', 'FORBIDDEN'));
   }
 
+  const now = new Date();
+  if (!userDoc.lastActiveAt || now.getTime() - new Date(userDoc.lastActiveAt).getTime() > 60_000) {
+    void User.updateOne({ _id: userDoc._id }, { $set: { lastActiveAt: now } }).catch(() => {});
+  }
+
   req.user = {
     id: String(userDoc._id),
     name: userDoc.name,

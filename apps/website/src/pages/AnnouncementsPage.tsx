@@ -1,17 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ANNOUNCEMENT_TYPES } from '@ijtema/shared';
 import { publicApi } from '../services/api';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
+import { usePageSeo } from '../utils/seo';
 
 export function AnnouncementsPage() {
   const [typeFilter, setTypeFilter] = useState('');
 
-  useEffect(() => {
-    document.title = 'Announcements | Ijtema India';
-  }, []);
+  usePageSeo({
+    title: 'Tablighi Jamaat Ijtema Announcements & Venue Notices | Ijtema India',
+    description:
+      'Official Tablighi Jamaat Ijtema announcements, venue shifts, dua timing changes, mashwara alerts, and shuttle updates.',
+    canonicalPath: '/announcements',
+  });
 
   const query = useQuery({
     queryKey: ['public-announcements', typeFilter],

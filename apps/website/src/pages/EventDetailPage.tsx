@@ -12,7 +12,7 @@ import {
   Train,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { AnnouncementDTO } from '@ijtema/shared';
 import { publicApi } from '../services/api';
@@ -27,6 +27,7 @@ import {
   downloadIcsFile,
   shareEvent,
 } from '../utils/calendar';
+import { usePageSeo } from '../utils/seo';
 
 const VISIBLE_TABS = [
   { id: 'overview', label: 'Overview' },
@@ -71,10 +72,56 @@ export function EventDetailPage() {
 
   const event = eventQuery.data?.data;
 
-  useEffect(() => {
-    if (!event) return;
-    document.title = event.seo?.metaTitle || `${event.title} | Ijtema India`;
+  const eventJsonLd = useMemo(() => {
+    if (!event) return undefined;
+    const stName = typeof event.state === 'object' ? event.state.name : '';
+    const dtName = typeof event.district === 'object' ? event.district.name : '';
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: event.title,
+      description: event.seo?.metaDescription || event.summary,
+      startDate: event.startDateTime,
+      endDate: event.endDateTime,
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      eventStatus:
+        event.overrideStatus === 'cancelled'
+          ? 'https://schema.org/EventCancelled'
+          : event.overrideStatus === 'postponed'
+            ? 'https://schema.org/EventPostponed'
+            : 'https://schema.org/EventScheduled',
+      organizer: {
+        '@type': 'Organization',
+        name: event.organizerName || 'Tablighi Jamaat Local Mashwara Desk',
+      },
+      location: {
+        '@type': 'Place',
+        name: event.venueName,
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: event.venueAddress,
+          addressLocality: dtName || undefined,
+          addressRegion: stName || undefined,
+          addressCountry: 'IN',
+        },
+      },
+    };
   }, [event]);
+
+  usePageSeo({
+    title: event
+      ? event.seo?.metaTitle || `${event.title} | Tablighi Jamaat Ijtema India`
+      : 'Tablighi Jamaat Ijtema Event | Ijtema India',
+    description:
+      event?.seo?.metaDescription ||
+      event?.summary ||
+      'Verified Tablighi Jamaat Ijtema dates, IST programme schedule, bayaan timings, and venue map.',
+    keywords: event
+      ? `${event.title}, Tablighi Jamaat Ijtema, ${typeof event.state === 'object' ? event.state.name : ''} Ijtema, Ijtema Schedule IST`
+      : undefined,
+    ogImage: event?.posterUrl || event?.galleryImages?.[0]?.url || undefined,
+    jsonLd: eventJsonLd,
+  });
 
   if (eventQuery.isLoading) {
     return (

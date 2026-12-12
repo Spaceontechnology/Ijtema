@@ -169,6 +169,8 @@ export const authApi = {
     ),
   logout: () =>
     apiRequest('/auth/logout', { method: 'POST', skipAuthRefresh: true }),
+  logoutAll: () =>
+    apiRequest('/auth/logout-all', { method: 'POST', skipAuthRefresh: true }),
   me: () => apiRequest<UserSummaryDTO>('/auth/me'),
   refreshSession: () => tryRefresh(),
   forgotPassword: (email: string) =>

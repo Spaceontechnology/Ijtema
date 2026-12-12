@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, List } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { APP_TIMEZONE } from '@ijtema/shared';
 import { publicApi } from '../services/api';
@@ -11,6 +11,7 @@ import { EventStatus } from '../components/EventStatus';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 import { buildEventPath } from '../utils/calendar';
+import { usePageSeo } from '../utils/seo';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -23,9 +24,12 @@ export function CalendarPage() {
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'month',
   );
 
-  useEffect(() => {
-    document.title = 'Ijtema Calendar | Ijtema India';
-  }, []);
+  usePageSeo({
+    title: 'Tablighi Jamaat Ijtema Calendar 2026 (IST) | Ijtema India',
+    description:
+      'Monthly schedule and calendar of upcoming and ongoing Tablighi Jamaat Ijtema gatherings across India in Indian Standard Time (IST).',
+    canonicalPath: '/calendar',
+  });
 
   const calendarQuery = useQuery({
     queryKey: ['public-calendar', year, month],

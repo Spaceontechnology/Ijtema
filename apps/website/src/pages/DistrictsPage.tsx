@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi } from '../services/api';
 import { CompletedIjtemaCard } from '../components/CompletedIjtemaCard';
@@ -8,14 +8,18 @@ import { DistrictCard } from '../components/StateCard';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 import { UpcomingIjtemaCard } from '../components/UpcomingIjtemaCard';
+import { usePageSeo } from '../utils/seo';
 
 export function DistrictsPage() {
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState('');
 
-  useEffect(() => {
-    document.title = 'District-wise Ijtema Directory | Ijtema India';
-  }, []);
+  usePageSeo({
+    title: 'District-wise Tablighi Jamaat Ijtema Directory India | Ijtema India',
+    description:
+      'Find district-level Tablighi Jamaat Ijtema gatherings, bayaan schedules, and venue directions across India.',
+    canonicalPath: '/districts',
+  });
 
   const districtsQuery = useQuery({
     queryKey: ['public-districts'],
@@ -115,11 +119,15 @@ export function DistrictDetailPage() {
 
   const payload = query.data?.data;
 
-  useEffect(() => {
-    if (payload?.district) {
-      document.title = `${payload.district.name} Ijtema | Ijtema India`;
-    }
-  }, [payload]);
+  usePageSeo({
+    title: payload?.district
+      ? `${payload.district.name} District Tablighi Jamaat Ijtema | Ijtema India`
+      : 'District Tablighi Jamaat Ijtema | Ijtema India',
+    description: payload?.district
+      ? `Find Tablighi Jamaat Ijtema dates, timings, and venue updates in ${payload.district.name}.`
+      : 'District-wise Tablighi Jamaat Ijtema listings in India.',
+    canonicalPath: `/districts/${slug}`,
+  });
 
   if (query.isLoading) {
     return (

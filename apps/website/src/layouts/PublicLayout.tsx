@@ -98,6 +98,47 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let visitorId = '';
+    try {
+      visitorId = window.localStorage.getItem('ijtema_vid') || '';
+      if (!visitorId) {
+        visitorId =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        window.localStorage.setItem('ijtema_vid', visitorId);
+      }
+    } catch {
+      visitorId = `v-${Date.now()}`;
+    }
+
+    const sendBeat = (isPageView: boolean) => {
+      if (document.visibilityState === 'hidden' && !isPageView) return;
+      void publicApi
+        .trackVisit({
+          visitorId,
+          path: location.pathname || '/',
+          isPageView,
+        })
+        .catch(() => {});
+    };
+
+    sendBeat(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sendBeat(false);
+    };
+    const intervalId = window.setInterval(() => sendBeat(false), 60_000);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [location.pathname]);
+
+  useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 24);
     };

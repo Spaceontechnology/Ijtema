@@ -203,6 +203,21 @@ export function UsersAdminPage() {
     },
   });
 
+  const revokeSessionsMut = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/admin/users/${id}/revoke-sessions`, {
+        method: 'POST',
+      }),
+    onSuccess: () => {
+      pushToast({ title: 'All active sessions signed out', variant: 'success' });
+      void qc.invalidateQueries({ queryKey: ['admin-users'] });
+      void qc.invalidateQueries({ queryKey: ['admin-dashboard'] });
+    },
+    onError: (err) => {
+      pushToast({ title: 'Session revoke failed', description: (err as Error).message, variant: 'error' });
+    },
+  });
+
   const rolesList = rolesQuery.data?.data?.roles ?? [];
   const rolePermissionsFor = (slug: RoleSlug, fallback?: string[]): PermissionCode[] => {
     const matched = rolesList.find((r) => r.slug === slug);
@@ -336,8 +351,20 @@ export function UsersAdminPage() {
                           You
                         </span>
                       )}
+                      {u.lastActiveAt && Date.now() - new Date(u.lastActiveAt).getTime() < 5 * 60 * 1000 && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F5EC] px-2 py-0.5 text-xs font-semibold text-[#064E3B]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#047857]" aria-hidden="true" />
+                          Online
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-[#475569]">{u.email}</p>
+                    <p className="mt-0.5 text-[11px] text-[#475569]">
+                      {u.activeSessionCount ?? 0} active session{(u.activeSessionCount ?? 0) === 1 ? '' : 's'}
+                      {u.lastActiveAt
+                        ? ` · Seen ${new Date(u.lastActiveAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+                        : ''}
+                    </p>
                   </td>
                   <td className="px-4 py-3">
                     <p className="font-semibold text-[#064E3B]">{u.role.name}</p>
@@ -383,6 +410,16 @@ export function UsersAdminPage() {
                         <ShieldOff className="h-3.5 w-3.5 text-[#064E3B]" aria-hidden="true" />
                         <span>Permissions</span>
                       </button>
+                      {(u.activeSessionCount ?? 0) > 0 && !isSelf && (
+                        <button
+                          type="button"
+                          disabled={revokeSessionsMut.isPending}
+                          onClick={() => revokeSessionsMut.mutate(u._id)}
+                          className="inline-flex min-h-[44px] items-center rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 text-xs font-semibold text-[#111827] hover:bg-white"
+                        >
+                          Sign Out Sessions
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={isSelf}

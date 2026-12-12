@@ -8,6 +8,7 @@ import { OngoingIjtemaCard } from '../components/OngoingIjtemaCard';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 import { UpcomingIjtemaCard } from '../components/UpcomingIjtemaCard';
+import { usePageSeo } from '../utils/seo';
 
 const TABS = [
   { key: 'all', label: 'All' },
@@ -33,8 +34,14 @@ export function EventsListingPage() {
   const activePage = Number(searchParams.get('page') ?? '1') || 1;
   const activeStatus = searchParams.get('status') ?? 'all';
 
+  usePageSeo({
+    title: 'All Tablighi Jamaat Ijtema Gatherings in India 2026 | Ijtema India',
+    description:
+      'Search ongoing, upcoming, and completed Tablighi Jamaat Ijtema gatherings across Indian states and districts with live IST schedules and venue directions.',
+    canonicalPath: '/ijtema',
+  });
+
   useEffect(() => {
-    document.title = 'All Ijtema Gatherings | Ijtema India';
     setDraftFilters({
       q: searchParams.get('q') ?? '',
       state: searchParams.get('state') ?? '',

@@ -625,13 +625,22 @@ export async function adminMarkNotificationsRead(_req: Request, res: Response): 
 }
 
 export async function adminListUsers(_req: Request, res: Response): Promise<void> {
+  const now = new Date();
   const users = await User.find()
+    .select('+refreshTokens')
     .populate('role', 'name slug permissionCodes')
     .populate('assignedStates', 'name slug code')
     .populate('assignedDistricts', 'name slug')
     .sort({ createdAt: -1 })
     .lean();
-  res.json({ success: true, data: users });
+
+  const sanitized = users.map(({ refreshTokens, ...u }) => ({
+    ...u,
+    activeSessionCount: Array.isArray(refreshTokens)
+      ? refreshTokens.filter((t) => new Date(t.expiresAt) > now).length
+      : 0,
+  }));
+  res.json({ success: true, data: sanitized });
 }
 
 async function assertAnotherActiveSuperAdminExists(excludeUserId: string): Promise<void> {
@@ -788,6 +797,35 @@ export async function adminDeleteUser(req: Request, res: Response): Promise<void
   });
 
   res.json({ success: true, data: { deleted: true } });
+}
+
+export async function adminRevokeUserSessions(req: Request, res: Response): Promise<void> {
+  const target = await User.findByIdAndUpdate(
+    req.params.id,
+    {
+      $set: {
+        refreshTokens: [],
+        loginOtpHash: undefined,
+        loginOtpExpiresAt: undefined,
+        loginOtpTokenId: undefined,
+      },
+    },
+    { new: true },
+  ).lean();
+  if (!target) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'user.revoke_sessions',
+    entityType: 'User',
+    entityId: String(target._id),
+    summary: `Signed out all active sessions for ${target.name} (${target.email})`,
+  });
+
+  res.json({ success: true, data: { revoked: true } });
 }
 
 export async function adminListRoles(_req: Request, res: Response): Promise<void> {

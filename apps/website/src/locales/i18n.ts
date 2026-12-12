@@ -24,9 +24,9 @@ const resources = {
         search: 'Search',
       },
       hero: {
-        title: 'Find Ijtema Across India',
+        title: 'Find Tablighi Jamaat Ijtema Across India',
         description:
-          'Check upcoming and ongoing Ijtema dates, IST timings, venues, programmes and official updates in your state or district.',
+          'Check upcoming and ongoing Tablighi Jamaat Ijtema dates, IST timings, bayaan and dua schedules, venues, and official updates in your state or district.',
         primaryCta: 'View All Ijtema',
         secondaryCta: 'Browse by State',
         calendarCta: 'Ijtema Calendar',

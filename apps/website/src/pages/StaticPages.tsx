@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2, MinusCircle, Phone, PlusCircle, Send } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { pickLocalized } from '../locales/i18n';
 import { publicApi } from '../services/api';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
+import { usePageSeo } from '../utils/seo';
 
 export function CmsPageView({ forcedSlug }: { forcedSlug?: string }) {
   const { slug: routeSlug } = useParams();
@@ -26,11 +27,14 @@ export function CmsPageView({ forcedSlug }: { forcedSlug?: string }) {
 
   const page = query.data?.data;
 
-  useEffect(() => {
-    if (page) {
-      document.title = page.seo?.metaTitle || `${page.title} | Ijtema India`;
-    }
-  }, [page]);
+  usePageSeo({
+    title: page ? page.seo?.metaTitle || `${page.title} | Ijtema India` : 'Ijtema India Information',
+    description:
+      page?.seo?.metaDescription ||
+      page?.summary ||
+      'Official guidelines and information for Tablighi Jamaat Ijtema gatherings across India.',
+    canonicalPath: forcedSlug ? `/${forcedSlug === 'about-us' ? 'about' : forcedSlug}` : `/pages/${slug}`,
+  });
 
   if (query.isLoading) {
     return (
@@ -85,16 +89,36 @@ export function CmsPageView({ forcedSlug }: { forcedSlug?: string }) {
 export function FaqsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
 
-  useEffect(() => {
-    document.title = 'Frequently Asked Questions | Ijtema India';
-  }, []);
-
   const query = useQuery({
     queryKey: ['public-faqs'],
     queryFn: () => publicApi.getFaqs(),
   });
 
   const faqs = query.data?.data ?? [];
+
+  const faqJsonLd = useMemo(
+    () =>
+      faqs.length > 0
+        ? {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: faqs.slice(0, 20).map((f) => ({
+              '@type': 'Question',
+              name: f.question,
+              acceptedAnswer: { '@type': 'Answer', text: f.answer },
+            })),
+          }
+        : undefined,
+    [faqs],
+  );
+
+  usePageSeo({
+    title: 'Tablighi Jamaat Ijtema FAQs (Timings, Stay & Facilities) | Ijtema India',
+    description:
+      'Answers to common attendee questions about Tablighi Jamaat Ijtema timings, accommodation, wudu, food, medical camps, and transport.',
+    canonicalPath: '/faqs',
+    jsonLd: faqJsonLd,
+  });
 
   return (
     <div>
@@ -169,9 +193,12 @@ type ContactFormValues = z.infer<typeof contactEnquirySchema>;
 export function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
 
-  useEffect(() => {
-    document.title = 'Contact and Help | Ijtema India';
-  }, []);
+  usePageSeo({
+    title: 'Contact Ijtema India Desk & Submit Gathering Update | Ijtema India',
+    description:
+      'Contact the Ijtema India team to submit a state or district Tablighi Jamaat Ijtema notice, correction, or travel question.',
+    canonicalPath: '/contact',
+  });
 
   const statesQuery = useQuery({
     queryKey: ['public-states'],

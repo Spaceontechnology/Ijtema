@@ -1,7 +1,7 @@
 {
   "name": "Ijtema India",
   "short_name": "Ijtema India",
-  "description": "All India Ijtema Information Portal for dates, IST timings, venues, and updates.",
+  "description": "All India Tablighi Jamaat Ijtema Information Portal for dates, IST schedules, venues, and live updates.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F8FAF9",

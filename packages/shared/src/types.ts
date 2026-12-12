@@ -292,6 +292,45 @@ export interface UserSummaryDTO {
   assignedEvents: string[];
   isActive: boolean;
   lastLoginAt?: string;
+  lastActiveAt?: string;
+  activeSessionCount?: number;
+}
+
+export interface VisitorStatsDTO {
+  activeVisitorsNow: number;
+  todayUniqueVisitors: number;
+  todayPageViews: number;
+  totalPageViews: number;
+  deviceBreakdown: {
+    mobile: number;
+    desktop: number;
+    tablet: number;
+  };
+  topPages: Array<{
+    path: string;
+    views: number;
+  }>;
+  dailyTrend: Array<{
+    date: string;
+    uniqueVisitors: number;
+    pageViews: number;
+  }>;
+  activeVisitorsList?: Array<{
+    visitorTag: string;
+    lastPath: string;
+    deviceType: 'mobile' | 'tablet' | 'desktop';
+    pageViews: number;
+    lastSeenAt: string;
+  }>;
+}
+
+export interface ActiveAdminSummaryDTO {
+  _id: string;
+  name: string;
+  email: string;
+  roleName: string;
+  lastActiveAt: string;
+  activeSessions: number;
 }
 
 export interface ApiResponse<T> {

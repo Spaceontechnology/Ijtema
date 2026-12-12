@@ -175,6 +175,16 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     navigate('/login');
   };
 
+  const handleLogoutAll = async () => {
+    try {
+      await authApi.logoutAll();
+    } catch {
+      // Ignore network errors on logout
+    }
+    clearSession();
+    navigate('/login');
+  };
+
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = globalSearch.trim();
@@ -410,9 +420,18 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               </div>
               <button
                 type="button"
+                onClick={() => void handleLogoutAll()}
+                title="Sign out of all active devices"
+                aria-label="Sign out all devices"
+                className="hidden min-h-[36px] items-center rounded-lg px-2 text-xs font-semibold text-[#475569] hover:bg-white sm:inline-flex"
+              >
+                All devices
+              </button>
+              <button
+                type="button"
                 onClick={() => void handleLogout()}
                 aria-label="Sign out"
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#DC2626] hover:bg-red-50"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#B91C1C] hover:bg-red-50"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Sign out</span>

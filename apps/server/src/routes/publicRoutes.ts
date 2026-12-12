@@ -31,6 +31,7 @@ publicRouter.get('/menus/:location', asyncHandler(pubCtrl.getMenuByLocation));
 publicRouter.get('/faqs', asyncHandler(pubCtrl.listFaqs));
 publicRouter.get('/settings/public', asyncHandler(pubCtrl.getPublicSettings));
 publicRouter.post('/contact', contactRateLimiter, asyncHandler(pubCtrl.submitContactEnquiry));
+publicRouter.post('/analytics/visit', asyncHandler(pubCtrl.trackVisitorVisit));
 
 publicRouter.get('/seo/sitemap.xml', asyncHandler(pubCtrl.getSitemapXml));
 publicRouter.get('/seo/robots.txt', pubCtrl.getRobotsTxt);

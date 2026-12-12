@@ -87,6 +87,38 @@ function constantTimeHashEquals(rawValue: string, expectedHexHash: string): bool
   return crypto.timingSafeEqual(actual, expected);
 }
 
+function serializeUserProfile(user: IUser) {
+  const role = user.role as unknown as IRole;
+  return {
+    _id: String(user._id),
+    name: user.name,
+    email: user.email,
+    role: {
+      _id: String(role._id),
+      name: role.name,
+      slug: role.slug,
+      permissions: resolveEffectivePermissions(
+        role.slug,
+        role.permissionCodes,
+        user.revokedPermissions,
+      ),
+    },
+    revokedPermissions: user.revokedPermissions ?? [],
+    assignedStates: user.assignedStates,
+    assignedDistricts: user.assignedDistricts,
+    assignedEvents: user.assignedEvents,
+    isActive: user.isActive,
+    lastLoginAt: user.lastLoginAt,
+    lastActiveAt: user.lastActiveAt,
+  };
+}
+
+function getClientMeta(req: Request) {
+  const userAgent = String(req.headers['user-agent'] ?? '').slice(0, 200);
+  const ip = req.ip || req.socket.remoteAddress || '';
+  return { userAgent, ip };
+}
+
 async function issueSessionResponse(
   req: Request,
   res: Response,
@@ -99,21 +131,27 @@ async function issueSessionResponse(
   const csrfToken = crypto.randomBytes(24).toString('hex');
 
   const now = new Date();
+  const { userAgent, ip } = getClientMeta(req);
   const activeTokens = (user.refreshTokens ?? []).filter((t) => t.expiresAt > now);
   activeTokens.push({
     tokenHash: hashToken(refreshToken),
     familyId,
     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     createdAt: now,
+    lastUsedAt: now,
+    userAgent,
+    ip,
   });
 
   user.refreshTokens = activeTokens.slice(-10);
   user.lastLoginAt = now;
+  user.lastActiveAt = now;
+  user.failedLoginAttempts = 0;
+  user.lockUntil = undefined;
   await user.save();
 
   setAuthCookies(res, refreshToken, csrfToken);
 
-  const role = user.role as unknown as IRole;
   await recordActivityLog({
     req,
     actorId: String(user._id),
@@ -130,27 +168,7 @@ async function issueSessionResponse(
     data: {
       accessToken,
       csrfToken,
-      user: {
-        _id: String(user._id),
-        name: user.name,
-        email: user.email,
-        role: {
-          _id: String(role._id),
-          name: role.name,
-          slug: role.slug,
-          permissions: resolveEffectivePermissions(
-            role.slug,
-            role.permissionCodes,
-            user.revokedPermissions,
-          ),
-        },
-        revokedPermissions: user.revokedPermissions ?? [],
-        assignedStates: user.assignedStates,
-        assignedDistricts: user.assignedDistricts,
-        assignedEvents: user.assignedEvents,
-        isActive: user.isActive,
-        lastLoginAt: user.lastLoginAt,
-      },
+      user: serializeUserProfile(user),
     },
   });
 }
@@ -164,6 +182,7 @@ async function createAndSendLoginOtp(user: IUser) {
   user.loginOtpExpiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
   user.loginOtpAttempts = 0;
   user.loginOtpTokenId = challengeId;
+  user.lastOtpSentAt = new Date();
   await user.save();
 
   const otpToken = jwt.sign(
@@ -203,7 +222,7 @@ async function createAndSendLoginOtp(user: IUser) {
 export async function login(req: Request, res: Response): Promise<void> {
   const input = loginSchema.parse(req.body);
   const user = await User.findOne({ email: input.email.toLowerCase() })
-    .select('+passwordHash +refreshTokens')
+    .select('+passwordHash +refreshTokens +failedLoginAttempts +lockUntil')
     .populate('role')
     .populate('assignedStates', 'name slug code')
     .populate('assignedDistricts', 'name slug');
@@ -212,9 +231,57 @@ export async function login(req: Request, res: Response): Promise<void> {
     throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
 
+  if (user.lockUntil && user.lockUntil > new Date()) {
+    const minutesLeft = Math.max(1, Math.ceil((user.lockUntil.getTime() - Date.now()) / 60_000));
+    throw new AppError(
+      423,
+      `Too many failed attempts. Account temporarily locked for ${minutesLeft} minute(s).`,
+      'ACCOUNT_LOCKED',
+    );
+  }
+
   const valid = await bcrypt.compare(input.password, user.passwordHash);
   if (!valid) {
+    const nextAttempts = (user.failedLoginAttempts ?? 0) + 1;
+    if (nextAttempts >= 5) {
+      user.failedLoginAttempts = 0;
+      user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+      await user.save();
+      await recordActivityLog({
+        req,
+        actorId: String(user._id),
+        actorName: user.name,
+        actorEmail: user.email,
+        action: 'auth.lockout',
+        entityType: 'User',
+        entityId: String(user._id),
+        summary: `${user.name} temporarily locked after 5 failed password attempts`,
+      });
+      throw new AppError(
+        423,
+        'Too many failed login attempts. Account locked for 15 minutes.',
+        'ACCOUNT_LOCKED',
+      );
+    }
+
+    user.failedLoginAttempts = nextAttempts;
+    await user.save();
+    await recordActivityLog({
+      req,
+      actorId: String(user._id),
+      actorName: user.name,
+      actorEmail: user.email,
+      action: 'auth.login_failed',
+      entityType: 'User',
+      entityId: String(user._id),
+      summary: `Failed password attempt (${nextAttempts}/5) for ${user.email}`,
+    });
     throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
+  }
+
+  if ((user.failedLoginAttempts ?? 0) > 0 || user.lockUntil) {
+    user.failedLoginAttempts = 0;
+    user.lockUntil = undefined;
   }
 
   const smtpCfg = await resolveSmtpConfig();
@@ -277,12 +344,30 @@ export async function verifyLoginOtp(req: Request, res: Response): Promise<void>
     user.loginOtpHash = undefined;
     user.loginOtpExpiresAt = undefined;
     user.loginOtpTokenId = undefined;
+    user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
-    throw new AppError(429, 'Too many invalid OTP attempts. Please sign in again.', 'OTP_MAX_ATTEMPTS');
+    await recordActivityLog({
+      req,
+      actorId: String(user._id),
+      actorName: user.name,
+      actorEmail: user.email,
+      action: 'auth.otp_lockout',
+      entityType: 'User',
+      entityId: String(user._id),
+      summary: `${user.name} locked out after too many invalid Email OTP attempts`,
+    });
+    throw new AppError(429, 'Too many invalid OTP attempts. Please wait 15 minutes and sign in again.', 'OTP_MAX_ATTEMPTS');
   }
 
   if (!constantTimeHashEquals(input.otp, user.loginOtpHash)) {
-    user.loginOtpAttempts = attempts + 1;
+    const nextOtpAttempts = attempts + 1;
+    user.loginOtpAttempts = nextOtpAttempts;
+    if (nextOtpAttempts >= 5) {
+      user.loginOtpHash = undefined;
+      user.loginOtpExpiresAt = undefined;
+      user.loginOtpTokenId = undefined;
+      user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+    }
     await user.save();
     throw new AppError(401, 'Incorrect verification code. Please check your email and try again.', 'INVALID_OTP');
   }
@@ -318,9 +403,21 @@ export async function resendLoginOtp(req: Request, res: Response): Promise<void>
     throw new AppError(401, 'Invalid OTP verification session', 'INVALID_OTP_SESSION');
   }
 
-  const user = await User.findById(decoded.sub).select('+loginOtpTokenId');
+  const user = await User.findById(decoded.sub).select('+loginOtpTokenId +lastOtpSentAt');
   if (!user || !user.isActive || user.loginOtpTokenId !== decoded.jti) {
     throw new AppError(401, 'OTP session expired. Please sign in again.', 'OTP_EXPIRED');
+  }
+
+  if (env.nodeEnv !== 'test' && user.lastOtpSentAt) {
+    const elapsedMs = Date.now() - new Date(user.lastOtpSentAt).getTime();
+    if (elapsedMs < 30_000) {
+      const waitSeconds = Math.ceil((30_000 - elapsedMs) / 1000);
+      throw new AppError(
+        429,
+        `Please wait ${waitSeconds} second(s) before requesting another verification code.`,
+        'OTP_RESEND_COOLDOWN',
+      );
+    }
   }
 
   const challenge = await createAndSendLoginOtp(user);
@@ -382,44 +479,30 @@ export async function refresh(req: Request, res: Response): Promise<void> {
   const nextCsrfToken = crypto.randomBytes(24).toString('hex');
   const nextAccessToken = signAccessToken(String(user._id));
 
+  const now = new Date();
+  const { userAgent, ip } = getClientMeta(req);
   const nextTokens = user.refreshTokens
-    .filter((t) => t.tokenHash !== tokenHash && t.expiresAt > new Date())
+    .filter((t) => t.tokenHash !== tokenHash && t.expiresAt > now)
     .concat({
       tokenHash: hashToken(nextRefreshToken),
       familyId: decoded.familyId,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      createdAt: new Date(),
+      createdAt: now,
+      lastUsedAt: now,
+      userAgent,
+      ip,
     });
-  await User.updateOne({ _id: user._id }, { $set: { refreshTokens: nextTokens } });
+  user.lastActiveAt = now;
+  await User.updateOne({ _id: user._id }, { $set: { refreshTokens: nextTokens, lastActiveAt: now } });
 
   setAuthCookies(res, nextRefreshToken, nextCsrfToken);
 
-  const role = user.role as unknown as IRole;
   res.json({
     success: true,
     data: {
       accessToken: nextAccessToken,
       csrfToken: nextCsrfToken,
-      user: {
-        _id: String(user._id),
-        name: user.name,
-        email: user.email,
-        role: {
-          _id: String(role._id),
-          name: role.name,
-          slug: role.slug,
-          permissions: resolveEffectivePermissions(
-            role.slug,
-            role.permissionCodes,
-            user.revokedPermissions,
-          ),
-        },
-        revokedPermissions: user.revokedPermissions ?? [],
-        assignedStates: user.assignedStates,
-        assignedDistricts: user.assignedDistricts,
-        assignedEvents: user.assignedEvents,
-        isActive: user.isActive,
-      },
+      user: serializeUserProfile(user),
     },
   });
 }
@@ -448,6 +531,38 @@ export async function logout(req: Request, res: Response): Promise<void> {
   res.json({ success: true, data: { loggedOut: true } });
 }
 
+export async function logoutAll(req: Request, res: Response): Promise<void> {
+  if (!req.user) {
+    throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+  }
+
+  await User.updateOne(
+    { _id: req.user.id },
+    {
+      $set: {
+        refreshTokens: [],
+        loginOtpHash: undefined,
+        loginOtpExpiresAt: undefined,
+        loginOtpTokenId: undefined,
+      },
+    },
+  );
+
+  await recordActivityLog({
+    req,
+    actorId: req.user.id,
+    actorName: req.user.name,
+    actorEmail: req.user.email,
+    action: 'auth.logout_all',
+    entityType: 'User',
+    entityId: req.user.id,
+    summary: `${req.user.name} signed out of all active devices`,
+  });
+
+  clearAuthCookies(res);
+  res.json({ success: true, data: { loggedOutAll: true } });
+}
+
 export async function me(req: Request, res: Response): Promise<void> {
   if (!req.user) {
     throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
@@ -462,25 +577,9 @@ export async function me(req: Request, res: Response): Promise<void> {
     throw new AppError(404, 'User not found', 'NOT_FOUND');
   }
 
-  const role = user.role as unknown as IRole;
   res.json({
     success: true,
-    data: {
-      _id: String(user._id),
-      name: user.name,
-      email: user.email,
-      role: {
-        _id: String(role._id),
-        name: role.name,
-        slug: role.slug,
-        permissions: role.permissionCodes,
-      },
-      assignedStates: user.assignedStates,
-      assignedDistricts: user.assignedDistricts,
-      assignedEvents: user.assignedEvents,
-      isActive: user.isActive,
-      lastLoginAt: user.lastLoginAt,
-    },
+    data: serializeUserProfile(user as unknown as IUser),
   });
 }
 

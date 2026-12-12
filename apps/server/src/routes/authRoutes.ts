@@ -11,6 +11,7 @@ authRouter.post('/verify-login-otp', authRateLimiter, asyncHandler(authCtrl.veri
 authRouter.post('/resend-login-otp', authRateLimiter, asyncHandler(authCtrl.resendLoginOtp));
 authRouter.post('/refresh', verifyCsrf, asyncHandler(authCtrl.refresh));
 authRouter.post('/logout', verifyCsrf, asyncHandler(authCtrl.logout));
+authRouter.post('/logout-all', authenticate, verifyCsrf, asyncHandler(authCtrl.logoutAll));
 authRouter.get('/me', authenticate, asyncHandler(authCtrl.me));
 authRouter.post(
   '/forgot-password',

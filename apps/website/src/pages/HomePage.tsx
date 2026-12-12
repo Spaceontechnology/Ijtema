@@ -11,11 +11,12 @@ import {
   MinusCircle,
   PlusCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { publicApi } from '../services/api';
 import { buildEventPath } from '../utils/calendar';
+import { usePageSeo } from '../utils/seo';
 import { AnnouncementPopup } from '../components/AnnouncementPopup';
 import { BlogCard } from '../components/BlogCard';
 import { EventFilters, type FilterValues } from '../components/EventFilters';
@@ -48,6 +49,29 @@ export function HomePage() {
 
   const data = homeQuery.data?.data;
   const states = data?.states ?? [];
+
+  const homeJsonLd = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Ijtema India - Tablighi Jamaat Ijtema Information Portal',
+      url: typeof window !== 'undefined' ? window.location.origin : 'https://ijtema.in',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${typeof window !== 'undefined' ? window.location.origin : 'https://ijtema.in'}/ijtema?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    }),
+    [],
+  );
+
+  usePageSeo({
+    title: 'Tablighi Jamaat Ijtema India 2026 | All India Ijtema Dates, Schedule & Venues',
+    description:
+      'Find verified Tablighi Jamaat Ijtema dates across India, live bayaan and dua IST schedules, state and district ijtema venues, mashwara updates, and attendee travel guidance.',
+    canonicalPath: '/',
+    jsonLd: homeJsonLd,
+  });
   const ongoingEvents = data?.ongoingEvents ?? [];
   const upcomingEvents = data?.upcomingEvents ?? [];
   const announcements = data?.announcements ?? [];

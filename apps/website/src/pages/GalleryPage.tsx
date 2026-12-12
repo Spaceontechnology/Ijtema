@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { publicApi } from '../services/api';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
+import { usePageSeo } from '../utils/seo';
 
 export function GalleryPage() {
-  useEffect(() => {
-    document.title = 'Gallery | Ijtema India';
-  }, []);
+  usePageSeo({
+    title: 'Ijtema Campus & Gathering Photo Gallery | Ijtema India',
+    description:
+      'Official site layouts, pandal arrangements, and approved photos from Tablighi Jamaat Ijtema gatherings across India.',
+    canonicalPath: '/gallery',
+  });
 
   const query = useQuery({
     queryKey: ['public-gallery'],

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Calendar, Search, User } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import type { BlogPostDTO } from '@ijtema/shared';
@@ -8,6 +8,7 @@ import { BlogCard } from '../components/BlogCard';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 import { publicApi } from '../services/api';
+import { usePageSeo } from '../utils/seo';
 
 function formatIstDate(iso?: string): string {
   if (!iso) return '';
@@ -28,9 +29,12 @@ export function BlogListPage() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
 
-  useEffect(() => {
-    document.title = 'Ijtema Guides & Blog | Ijtema India';
-  }, []);
+  usePageSeo({
+    title: 'Tablighi Jamaat Ijtema Guides, Travel Tips & Preparation | Ijtema India',
+    description:
+      'Practical guides on Tablighi Jamaat Ijtema preparation, packing checklists, senior accessibility, station shuttles, and campus adab.',
+    canonicalPath: '/blog',
+  });
 
   const query = useQuery({
     queryKey: ['public-blogs'],
@@ -153,11 +157,37 @@ export function BlogDetailPage() {
 
   const post = query.data?.data;
 
-  useEffect(() => {
-    if (post) {
-      document.title = post.seo?.metaTitle || `${post.title} | Ijtema India`;
-    }
+  const blogJsonLd = useMemo(() => {
+    if (!post) return undefined;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: post.seo?.metaDescription || post.excerpt,
+      datePublished: post.publishedAt || post.createdAt,
+      dateModified: post.updatedAt || post.publishedAt || post.createdAt,
+      author: {
+        '@type': 'Person',
+        name: post.authorName || 'Ijtema India Editorial Desk',
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'Ijtema India',
+      },
+    };
   }, [post]);
+
+  usePageSeo({
+    title: post ? post.seo?.metaTitle || `${post.title} | Ijtema India` : 'Ijtema Guide | Ijtema India',
+    description:
+      post?.seo?.metaDescription ||
+      post?.excerpt ||
+      'Practical Tablighi Jamaat Ijtema preparation and attendee travel guide.',
+    canonicalPath: `/blog/${slug}`,
+    ogType: 'article',
+    ogImage: post?.coverImageUrl || undefined,
+    jsonLd: blogJsonLd,
+  });
 
   if (query.isLoading) {
     return (

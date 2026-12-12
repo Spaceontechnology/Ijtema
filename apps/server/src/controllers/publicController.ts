@@ -5,6 +5,7 @@ import timezone from 'dayjs/plugin/timezone.js';
 import {
   APP_TIMEZONE,
   contactEnquirySchema,
+  visitorVisitSchema,
   type LifecycleStatus,
 } from '@ijtema/shared';
 import { env } from '../config/env.js';
@@ -21,8 +22,10 @@ import {
   Media,
   Menu,
   Page,
+  PageDailyStat,
   Setting,
   State,
+  VisitorSession,
 } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
 import { createAdminNotification } from '../utils/audit.js';
@@ -749,6 +752,63 @@ export async function submitContactEnquiry(req: Request, res: Response): Promise
   });
 }
 
+function detectDeviceType(userAgent: string): 'mobile' | 'tablet' | 'desktop' {
+  const ua = userAgent.toLowerCase();
+  if (/ipad|tablet|playbook|silk|(android(?!.*mobile))/i.test(ua)) return 'tablet';
+  if (/mobi|iphone|ipod|android|blackberry|opera mini|iemobile/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+
+export async function trackVisitorVisit(req: Request, res: Response): Promise<void> {
+  const input = visitorVisitSchema.parse(req.body);
+  const now = new Date();
+  const dateKey = dayjs(now).tz(APP_TIMEZONE).format('YYYY-MM-DD');
+  const normalizedPath = input.path.split(/[?#]/)[0]?.slice(0, 200) || '/';
+  const deviceType = detectDeviceType(String(req.headers['user-agent'] ?? ''));
+
+  const sessionOp = VisitorSession.findOneAndUpdate(
+    { visitorId: input.visitorId, dateKey },
+    {
+      $set: {
+        lastPath: normalizedPath,
+        deviceType,
+        lastSeenAt: now,
+      },
+      $setOnInsert: {
+        firstSeenAt: now,
+      },
+      $inc: {
+        pageViews: input.isPageView ? 1 : 0,
+      },
+    },
+    { upsert: true, new: true },
+  );
+
+  if (input.isPageView) {
+    await Promise.all([
+      sessionOp,
+      PageDailyStat.findOneAndUpdate(
+        { dateKey, path: normalizedPath },
+        { $inc: { views: 1 } },
+        { upsert: true, new: true },
+      ),
+    ]);
+  } else {
+    await sessionOp;
+  }
+
+  res.json({ success: true, data: { tracked: true } });
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 export async function getSitemapXml(_req: Request, res: Response): Promise<void> {
   const baseUrl = env.publicSiteUrl.replace(/\/$/, '');
   const [events, states, districts, pages, blogs] = await Promise.all([
@@ -763,28 +823,33 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     BlogPost.find({ isPublished: true }).select('slug updatedAt').lean(),
   ]);
 
-  const staticPaths = [
-    '/',
-    '/ijtema',
-    '/states',
-    '/districts',
-    '/calendar',
-    '/announcements',
-    '/blog',
-    '/gallery',
-    '/guidelines',
-    '/faqs',
-    '/contact',
+  const staticPaths: Array<{ path: string; changefreq: string; priority: string }> = [
+    { path: '/', changefreq: 'hourly', priority: '1.0' },
+    { path: '/ijtema', changefreq: 'hourly', priority: '0.9' },
+    { path: '/states', changefreq: 'daily', priority: '0.85' },
+    { path: '/districts', changefreq: 'daily', priority: '0.8' },
+    { path: '/calendar', changefreq: 'daily', priority: '0.85' },
+    { path: '/announcements', changefreq: 'hourly', priority: '0.85' },
+    { path: '/blog', changefreq: 'daily', priority: '0.8' },
+    { path: '/gallery', changefreq: 'weekly', priority: '0.7' },
+    { path: '/guidelines', changefreq: 'monthly', priority: '0.7' },
+    { path: '/faqs', changefreq: 'weekly', priority: '0.75' },
+    { path: '/contact', changefreq: 'monthly', priority: '0.6' },
   ];
 
-  const urls: Array<{ loc: string; lastmod?: string }> = staticPaths.map((p) => ({
-    loc: `${baseUrl}${p}`,
-  }));
+  const urls: Array<{ loc: string; lastmod?: string; changefreq: string; priority: string }> =
+    staticPaths.map((p) => ({
+      loc: `${baseUrl}${p.path}`,
+      changefreq: p.changefreq,
+      priority: p.priority,
+    }));
 
   for (const st of states) {
     urls.push({
       loc: `${baseUrl}/states/${st.slug}`,
       lastmod: (st as { updatedAt?: Date }).updatedAt?.toISOString(),
+      changefreq: 'daily',
+      priority: '0.85',
     });
   }
 
@@ -792,6 +857,8 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     urls.push({
       loc: `${baseUrl}/districts/${dist.slug}`,
       lastmod: (dist as { updatedAt?: Date }).updatedAt?.toISOString(),
+      changefreq: 'daily',
+      priority: '0.8',
     });
   }
 
@@ -801,6 +868,8 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     urls.push({
       loc: `${baseUrl}/ijtema/${stSlug}/${dtSlug}/${ev.slug}`,
       lastmod: (ev as { updatedAt?: Date }).updatedAt?.toISOString(),
+      changefreq: 'daily',
+      priority: '0.9',
     });
   }
 
@@ -808,6 +877,8 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     urls.push({
       loc: `${baseUrl}/pages/${pg.slug}`,
       lastmod: (pg as { updatedAt?: Date }).updatedAt?.toISOString(),
+      changefreq: 'monthly',
+      priority: '0.65',
     });
   }
 
@@ -815,13 +886,15 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     urls.push({
       loc: `${baseUrl}/blog/${b.slug}`,
       lastmod: (b as { updatedAt?: Date }).updatedAt?.toISOString(),
+      changefreq: 'weekly',
+      priority: '0.8',
     });
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map(
       (u) =>
-        `  <url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`,
+        `  <url><loc>${escapeXml(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
     )
     .join('\n')}\n</urlset>`;
 

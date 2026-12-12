@@ -22,3 +22,4 @@ export * from './Setting.js';
 export * from './ContactEnquiry.js';
 export * from './Notification.js';
 export * from './ActivityLog.js';
+export * from './VisitorSession.js';
