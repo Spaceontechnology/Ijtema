@@ -53,8 +53,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     { label: t('nav.home'), href: '/', isVisible: true },
     { label: t('nav.allIjtema'), href: '/ijtema', isVisible: true },
     { label: t('nav.calendar'), href: '/calendar', isVisible: true },
-    { label: t('nav.blog'), href: '/blog', isVisible: true },
     { label: t('nav.announcements'), href: '/announcements', isVisible: true },
+    { label: t('nav.blog'), href: '/blog', isVisible: true },
     { label: t('nav.contact'), href: '/contact', isVisible: true },
   ];
 
