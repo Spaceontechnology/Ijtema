@@ -47,10 +47,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
 
+  const sortByOrder = <T extends { order?: number; isVisible: boolean }>(items?: T[]) =>
+    items
+      ? [...items].filter((i) => i.isVisible).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      : undefined;
+
   const settings = homeQuery.data?.data?.settings;
-  const headerItems = homeQuery.data?.data?.menus?.header?.items?.filter(
-    (i) => i.isVisible,
-  ) ?? [
+  const headerItems = sortByOrder(homeQuery.data?.data?.menus?.header?.items) ?? [
     { label: t('nav.home'), href: '/', isVisible: true },
     { label: t('nav.allIjtema'), href: '/ijtema', isVisible: true },
     { label: t('nav.calendar'), href: '/calendar', isVisible: true },
@@ -59,9 +62,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     { label: t('nav.contact'), href: '/contact', isVisible: true },
   ];
 
-  const footerQuick = homeQuery.data?.data?.menus?.footer_quick?.items?.filter(
-    (i) => i.isVisible,
-  ) ?? [
+  const footerQuick = sortByOrder(homeQuery.data?.data?.menus?.footer_quick?.items) ?? [
     { label: 'All Ijtema', href: '/ijtema', isVisible: true },
     { label: 'Ijtema Calendar', href: '/calendar', isVisible: true },
     { label: 'Browse States', href: '/states', isVisible: true },
@@ -71,9 +72,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     { label: 'Contact & Help', href: '/contact', isVisible: true },
   ];
 
-  const footerLegal = homeQuery.data?.data?.menus?.footer_legal?.items?.filter(
-    (i) => i.isVisible,
-  ) ?? [
+  const footerLegal = sortByOrder(homeQuery.data?.data?.menus?.footer_legal?.items) ?? [
     { label: 'About Us', href: '/pages/about-us', isVisible: true },
     { label: 'Privacy Policy', href: '/pages/privacy-policy', isVisible: true },
     { label: 'Terms and Conditions', href: '/pages/terms-and-conditions', isVisible: true },

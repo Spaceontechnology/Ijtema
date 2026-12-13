@@ -219,15 +219,24 @@ const BLOG_SEEDS = [
 
 export async function syncDefaultMenuAndBlogs(): Promise<void> {
   const headerMenu = await Menu.findOne({ location: 'header' });
-  if (headerMenu) {
+  if (!headerMenu) {
+    await Menu.create({
+      name: 'Primary Header Navigation',
+      location: 'header',
+      items: DEFAULT_HEADER_MENU_ITEMS,
+    });
+  } else {
+    const defaultHrefSet = new Set(DEFAULT_HEADER_MENU_ITEMS.map((i) => i.href));
     const currentHrefs = [...headerMenu.items]
-      .sort((a, b) => a.order - b.order)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
       .map((i) => i.href);
-    const legacyHrefs = ['/', '/ijtema', '/calendar', '/blog', '/announcements', '/contact'];
-    if (
-      currentHrefs.length === legacyHrefs.length &&
-      currentHrefs.every((href, idx) => href === legacyHrefs[idx])
-    ) {
+    const hasOnlyDefaultLinks =
+      currentHrefs.length === DEFAULT_HEADER_MENU_ITEMS.length &&
+      currentHrefs.every((href) => defaultHrefSet.has(href));
+    const exactMatch = currentHrefs.every(
+      (href, idx) => href === DEFAULT_HEADER_MENU_ITEMS[idx].href,
+    );
+    if (hasOnlyDefaultLinks && !exactMatch) {
       headerMenu.items = DEFAULT_HEADER_MENU_ITEMS;
       await headerMenu.save();
     }

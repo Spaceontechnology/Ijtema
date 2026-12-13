@@ -62,6 +62,14 @@ async function resolveCategoryId(catParam?: string): Promise<string | null> {
   return doc ? String(doc._id) : null;
 }
 
+function sortMenuItems<T extends { items?: Array<{ order?: number }> } | null>(menu: T): T {
+  if (!menu || !Array.isArray(menu.items)) return menu;
+  return {
+    ...menu,
+    items: [...menu.items].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+  };
+}
+
 export async function getHome(_req: Request, res: Response): Promise<void> {
   const now = new Date();
   const [
@@ -162,9 +170,9 @@ export async function getHome(_req: Request, res: Response): Promise<void> {
       categories,
       blogs,
       menus: {
-        header: headerMenu,
-        footer_quick: footerQuickMenu,
-        footer_legal: footerLegalMenu,
+        header: sortMenuItems(headerMenu),
+        footer_quick: sortMenuItems(footerQuickMenu),
+        footer_legal: sortMenuItems(footerLegalMenu),
       },
     },
     meta: {
@@ -672,7 +680,10 @@ export async function getPageBySlug(req: Request, res: Response): Promise<void> 
 
 export async function getMenuByLocation(req: Request, res: Response): Promise<void> {
   const menu = await Menu.findOne({ location: req.params.location }).lean();
-  res.json({ success: true, data: menu ?? { location: req.params.location, items: [] } });
+  res.json({
+    success: true,
+    data: sortMenuItems(menu) ?? { location: req.params.location, items: [] },
+  });
 }
 
 export async function listFaqs(_req: Request, res: Response): Promise<void> {
