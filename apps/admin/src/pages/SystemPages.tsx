@@ -796,7 +796,7 @@ export function SettingsAdminPage() {
     }
   }, [currentUser?.email, testEmailTo]);
 
-  const saveMut = useMutation({
+  const savePortalMut = useMutation({
     mutationFn: () =>
       apiRequest('/admin/settings', {
         method: 'PATCH',
@@ -809,6 +809,21 @@ export function SettingsAdminPage() {
           copyrightText: form.copyrightText,
           developerCredit: form.developerCredit,
           maintenanceMode: Boolean(form.maintenanceMode),
+        }),
+      }),
+    onSuccess: () => {
+      pushToast({ title: 'Portal identity & footer settings saved', variant: 'success' });
+      void qc.invalidateQueries({ queryKey: ['admin-settings'] });
+    },
+    onError: (err) =>
+      pushToast({ title: 'Save failed', description: (err as Error).message, variant: 'error' }),
+  });
+
+  const saveSmtpMut = useMutation({
+    mutationFn: () =>
+      apiRequest('/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
           smtp: {
             host: smtpHost.trim(),
             port: Number(smtpPort) || 587,
@@ -824,11 +839,11 @@ export function SettingsAdminPage() {
     onSuccess: () => {
       setSmtpPass('');
       setClearPassword(false);
-      pushToast({ title: 'Website & SMTP settings saved', variant: 'success' });
+      pushToast({ title: 'SMTP & Login OTP settings saved', variant: 'success' });
       void qc.invalidateQueries({ queryKey: ['admin-settings'] });
     },
     onError: (err) =>
-      pushToast({ title: 'Save failed', description: (err as Error).message, variant: 'error' }),
+      pushToast({ title: 'SMTP save failed', description: (err as Error).message, variant: 'error' }),
   });
 
   const testEmailMut = useMutation({
@@ -867,14 +882,14 @@ export function SettingsAdminPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-[#111827]">Website &amp; Email Settings</h1>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          saveMut.mutate();
+          savePortalMut.mutate();
         }}
-        className="space-y-6"
+        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6"
       >
-        <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6">
           <h2 className="text-base font-bold text-[#111827]">Portal Identity &amp; Footer</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -969,9 +984,25 @@ export function SettingsAdminPage() {
             />
             <span>Enable Maintenance Mode on Public Portal</span>
           </label>
-        </div>
 
-        <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6">
+          <div className="flex justify-end border-t border-[#E2E8F0] pt-4">
+            <button
+              type="submit"
+              disabled={savePortalMut.isPending}
+              className="min-h-[44px] rounded-xl bg-[#064E3B] px-6 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60"
+            >
+              {savePortalMut.isPending ? 'Saving...' : 'Save Portal Settings'}
+            </button>
+          </div>
+      </form>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveSmtpMut.mutate();
+        }}
+        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6"
+      >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold text-[#111827]">
@@ -1131,17 +1162,15 @@ export function SettingsAdminPage() {
               </button>
             </div>
           </div>
-        </div>
-
-        <div>
-          <button
-            type="submit"
-            disabled={saveMut.isPending}
-            className="min-h-[44px] rounded-xl bg-[#064E3B] px-6 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60"
-          >
-            {saveMut.isPending ? 'Saving...' : 'Save Settings'}
-          </button>
-        </div>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E2E8F0] pt-4">
+            <button
+              type="submit"
+              disabled={saveSmtpMut.isPending}
+              className="min-h-[44px] rounded-xl bg-[#064E3B] px-6 text-sm font-semibold text-white hover:bg-[#047857] disabled:opacity-60"
+            >
+              {saveSmtpMut.isPending ? 'Saving...' : 'Save SMTP Settings'}
+            </button>
+          </div>
       </form>
     </div>
   );

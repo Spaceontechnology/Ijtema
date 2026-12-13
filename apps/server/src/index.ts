@@ -2,13 +2,14 @@ import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env, validateRuntimeEnv } from './config/env.js';
 import { logger } from './config/logger.js';
-import { ensureSeeded } from './seeders/seed.js';
+import { ensureSeeded, syncDefaultMenuAndBlogs } from './seeders/seed.js';
 
 async function bootstrap() {
   validateRuntimeEnv();
   const { inMemory } = await connectDatabase();
   if (inMemory || env.nodeEnv === 'development' || env.autoSeed) {
     await ensureSeeded(false);
+    await syncDefaultMenuAndBlogs();
   }
 
   const app = createApp();

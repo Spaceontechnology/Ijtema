@@ -185,10 +185,15 @@ describe('Ijtema India REST API', () => {
   });
 
   it('serves published blog articles on /home and /blogs endpoints', async () => {
+    const homeRes = await request(app).get('/api/v1/home');
+    expect(homeRes.status).toBe(200);
+    const headerLabels = homeRes.body.data.menus.header.items.map((i: { label: string }) => i.label);
+    expect(headerLabels).toEqual(['Home', 'All Ijtema', 'Calendar', 'Announcements', 'Blog', 'Contact']);
+
     const listRes = await request(app).get('/api/v1/blogs');
     expect(listRes.status).toBe(200);
     expect(Array.isArray(listRes.body.data)).toBe(true);
-    expect(listRes.body.data.length).toBeGreaterThanOrEqual(3);
+    expect(listRes.body.data.length).toBeGreaterThanOrEqual(6);
 
     const firstSlug = listRes.body.data[0].slug;
     const detailRes = await request(app).get(`/api/v1/blogs/${firstSlug}`);

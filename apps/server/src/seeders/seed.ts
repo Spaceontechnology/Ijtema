@@ -121,6 +121,135 @@ const STATE_TRANSLATIONS: Record<string, { hi: string; gu: string; ur: string }>
   karnataka: { hi: 'कर्नाटक', gu: 'કર્ણાટક', ur: 'کرناٹک' },
 };
 
+const DEFAULT_HEADER_MENU_ITEMS = [
+  { label: 'Home', href: '/', order: 1, isVisible: true },
+  { label: 'All Ijtema', href: '/ijtema', order: 2, isVisible: true },
+  { label: 'Calendar', href: '/calendar', order: 3, isVisible: true },
+  { label: 'Announcements', href: '/announcements', order: 4, isVisible: true },
+  { label: 'Blog', href: '/blog', order: 5, isVisible: true },
+  { label: 'Contact', href: '/contact', order: 6, isVisible: true },
+];
+
+const BLOG_SEEDS = [
+  {
+    title: 'Planning Your Visit to a 3-Day State or District Ijtema',
+    slug: 'planning-visit-3-day-state-or-district-ijtema',
+    category: 'Travel Guidance',
+    authorName: 'Ijtema India Desk',
+    excerpt:
+      'A straightforward pre-travel checklist covering arrival windows, railway transfers, bedding essentials, and IST schedule tracking.',
+    content:
+      'Attending a multi-day Tablighi Jamaat Ijtema is smoother when travel and arrival timings are confirmed ahead of time.\n\n1. Verify Official IST Dates\nAlways check the event detail page for confirmed arrival times, bayanat timings, and the Final Dua schedule in Indian Standard Time (IST).\n\n2. Plan Local Rail and Bus Transfers\nUse the Location tab on each gathering page to check nearby railway stations, state transport bus stands, and entry gate notes.\n\n3. Carry Light Essentials\nPack drinking water bottles, personal prayer mats, weather-appropriate bedding, and essential personal medicines clearly labeled.\n\nNote: Sample guide content for demonstration purposes. Always verify event-specific instructions published by local organizers.',
+    coverImageUrl: '/images/card-ijtema.webp',
+    isFeatured: true,
+    isPublished: true,
+    daysAgo: 6,
+  },
+  {
+    title: 'Accessibility Tips for Senior Citizens and Elderly Visitors',
+    slug: 'accessibility-tips-senior-citizens-elderly-visitors',
+    category: 'Accessibility',
+    authorName: 'Accessibility Coordinator',
+    excerpt:
+      'How elderly attendees and families can review senior seating zones, medical desks, and closer parking drop-offs before travelling.',
+    content:
+      'Ijtema India is designed so elderly family members and local coordinators can easily review accessible facilities prior to departure.\n\n1. Inspect Confirmed Venue Facilities\nOpen the Facilities tab on any listing to verify wheelchair paths, dedicated wudu areas, and on-site medical assistance availability.\n\n2. Coordinate Drop-Off Timing\nArrive before peak congestion windows and use authorized drop-off lanes close to designated senior sections.\n\n3. Save Emergency Organizer Contacts\nNote the authorized public help desk contact listed on the Contact tab of the event page before setting out.\n\nNote: Sample guide content for demonstration purposes.',
+    coverImageUrl: '/images/card-courtyard.webp',
+    isFeatured: true,
+    isPublished: true,
+    daysAgo: 5,
+  },
+  {
+    title: 'Water, Wudu, and Gathering Grounds Preparedness',
+    slug: 'water-wudu-and-gathering-grounds-preparedness',
+    category: 'Preparation',
+    authorName: 'Portal Editorial Desk',
+    excerpt:
+      'Practical pointers for keeping grounds clean, staying hydrated, and locating food stalls and lost-and-found desks.',
+    content:
+      'Large district and state gatherings run comfortably when attendees stay aware of the venue map and utility zones.\n\n1. Locate Wudu and Drinking Water Points Early\nUpon arriving at the ground, identify the nearest wudu enclosures and filtered drinking water stations.\n\n2. Keep Personal Identification Handy\nElderly visitors traveling in groups should carry a small card with their group coordinator phone number and tent sector.\n\n3. Monitor Official Announcements\nCheck the Announcements section on the portal for weather advisories, gate updates, or departure transport adjustments.\n\nNote: Sample guide content for demonstration purposes.',
+    coverImageUrl: '/images/card-dome.webp',
+    isFeatured: true,
+    isPublished: true,
+    daysAgo: 4,
+  },
+  {
+    title: 'Complete Packing Guide for a 3-Day Tablighi Jamaat Ijtema',
+    slug: 'complete-packing-guide-3-day-tablighi-ijtema',
+    category: 'Preparation',
+    authorName: 'Jamaat Desk Coordinator',
+    excerpt:
+      'Essential checklist for bedding, modest clothing, wudu footwear, power banks, and weather gear for 3-day gatherings.',
+    content:
+      'Packing light while covering essential comfort keeps your focus on bayanat, taleem, and ibadat throughout the 3-day gathering.\n\n1. Bedding and Sleeping Mat\nCarry a lightweight chatai or foldable mat, clean cotton sheet, and a compact shawl suited to night temperatures.\n\n2. Hydration and Hygiene Kit\nKeep a reusable steel or BPA-free bottle, miswak, soap strip, and quick-dry towel in a small shoulder bag.\n\n3. Group Coordination Details\nWrite your local halqa or masjid contact details on your luggage tag to simplify tent and sector check-in.\n\nNote: Sample guide content for demonstration purposes.',
+    coverImageUrl: '/images/card-ijtema.webp',
+    isFeatured: false,
+    isPublished: true,
+    daysAgo: 3,
+  },
+  {
+    title: 'Understanding Tablighi Jamaat Ijtema Bayaan, Mashwara, and Final Dua Timings',
+    slug: 'understanding-ijtema-bayaan-mashwara-final-dua-timings',
+    category: 'Programme Guide',
+    authorName: 'Ijtema India Editorial Team',
+    excerpt:
+      'How daily prayer blocks, morning taleem, afternoon bayanat, nikah ceremonies, and concluding Dua follow Indian Standard Time.',
+    content:
+      'Every state and district Tablighi Jamaat Ijtema organizes its daily schedule cleanly around the five daily salah timings.\n\n1. Fajr to Zohr Sessions\nMorning hours typically include Fajr bayan, light breakfast intervals, halqa-wise taleem, and mashwara guidance.\n\n2. Asr, Maghrib, and Isha Bayanat\nMajor public bayanat take place after Asr and Maghrib, allowing incoming jamaats from neighboring districts to settle in.\n\n3. Concluding Dua & Jamaat Tashkeel\nThe final day concludes with special guidance, tashkeel announcements, and the Final Dua (Akheer Dua) followed by orderly departure.\n\nNote: Sample guide content for demonstration purposes.',
+    coverImageUrl: '/images/card-courtyard.webp',
+    isFeatured: true,
+    isPublished: true,
+    daysAgo: 2,
+  },
+  {
+    title: 'Ijtema Campus Etiquette, Cleanliness, and Shuttle Tips',
+    slug: 'ijtema-campus-etiquette-cleanliness-shuttle-tips',
+    category: 'Attendee Etiquette',
+    authorName: 'Volunteer Coordination Desk',
+    excerpt:
+      'Simple ways attendees support khidmat teams with waste bins, silent prayer zones, and calm railway station dispersal.',
+    content:
+      'Smooth coordination across hundreds of thousands of attendees depends on collective discipline and respect for khidmat volunteers.\n\n1. Keep Walkways Clear\nDo not leave luggage or footwear in emergency lanes or wudu entry corridors.\n\n2. Follow Volunteer Dispersal Routes\nAfter the Final Dua, allow elderly visitors and outstation buses priority clearance and use designated shuttle pickup stands.\n\n3. Use Marked Waste Points\nDispose of cups and food wrappers only in bin stations placed around each dining zone.\n\nNote: Sample guide content for demonstration purposes.',
+    coverImageUrl: '/images/card-dome.webp',
+    isFeatured: false,
+    isPublished: true,
+    daysAgo: 1,
+  },
+];
+
+export async function syncDefaultMenuAndBlogs(): Promise<void> {
+  const headerMenu = await Menu.findOne({ location: 'header' });
+  if (headerMenu) {
+    const currentHrefs = [...headerMenu.items]
+      .sort((a, b) => a.order - b.order)
+      .map((i) => i.href);
+    const legacyHrefs = ['/', '/ijtema', '/calendar', '/blog', '/announcements', '/contact'];
+    if (
+      currentHrefs.length === legacyHrefs.length &&
+      currentHrefs.every((href, idx) => href === legacyHrefs[idx])
+    ) {
+      headerMenu.items = DEFAULT_HEADER_MENU_ITEMS;
+      await headerMenu.save();
+    }
+  }
+
+  const blogCount = await BlogPost.countDocuments();
+  if (blogCount <= 3) {
+    for (const { daysAgo, ...post } of BLOG_SEEDS) {
+      await BlogPost.findOneAndUpdate(
+        { slug: post.slug },
+        {
+          $setOnInsert: {
+            ...post,
+            publishedAt: new Date(Date.now() - 86400_000 * daysAgo),
+          },
+        },
+        { upsert: true, new: true },
+      );
+    }
+  }
+}
+
 export async function ensureSeeded(force = false): Promise<void> {
   const existingEvents = await IjtemaEvent.countDocuments();
   const existingUsers = await User.countDocuments();
@@ -883,14 +1012,7 @@ export async function ensureSeeded(force = false): Promise<void> {
     {
       name: 'Primary Header Navigation',
       location: 'header' as const,
-      items: [
-        { label: 'Home', href: '/', order: 1, isVisible: true },
-        { label: 'All Ijtema', href: '/ijtema', order: 2, isVisible: true },
-        { label: 'Calendar', href: '/calendar', order: 3, isVisible: true },
-        { label: 'Announcements', href: '/announcements', order: 4, isVisible: true },
-        { label: 'Blog', href: '/blog', order: 5, isVisible: true },
-        { label: 'Contact', href: '/contact', order: 6, isVisible: true },
-      ],
+      items: DEFAULT_HEADER_MENU_ITEMS,
     },
     {
       name: 'Footer Quick Links',
@@ -958,53 +1080,12 @@ export async function ensureSeeded(force = false): Promise<void> {
   );
 
   // 16. Sample Guides & Blog Posts
-  const blogSeeds = [
-    {
-      title: 'Planning Your Visit to a 3-Day State or District Ijtema',
-      slug: 'planning-visit-3-day-state-or-district-ijtema',
-      category: 'Travel Guidance',
-      authorName: 'Ijtema India Desk',
-      excerpt:
-        'A straightforward pre-travel checklist covering arrival windows, railway transfers, bedding essentials, and IST schedule tracking.',
-      content:
-        'Attending a multi-day gathering is smoother when travel and arrival timings are confirmed ahead of time.\n\n1. Verify Official IST Dates\nAlways check the event detail page for confirmed arrival times, bayanat timings, and the Final Dua schedule in Indian Standard Time (IST).\n\n2. Plan Local Rail and Bus Transfers\nUse the Location tab on each gathering page to check nearby railway stations, state transport bus stands, and entry gate notes.\n\n3. Carry Light Essentials\nPack drinking water bottles, personal prayer mats, weather-appropriate bedding, and essential personal medicines clearly labeled.\n\nNote: Sample guide content for demonstration purposes. Always verify event-specific instructions published by local organizers.',
-      coverImageUrl: '/images/card-ijtema.webp',
-      isFeatured: true,
-      isPublished: true,
-      publishedAt: new Date(Date.now() - 86400_000 * 3),
-    },
-    {
-      title: 'Accessibility Tips for Senior Citizens and Elderly Visitors',
-      slug: 'accessibility-tips-senior-citizens-elderly-visitors',
-      category: 'Accessibility',
-      authorName: 'Accessibility Coordinator',
-      excerpt:
-        'How elderly attendees and families can review senior seating zones, medical desks, and closer parking drop-offs before travelling.',
-      content:
-        'Ijtema India is designed so elderly family members and local coordinators can easily review accessible facilities prior to departure.\n\n1. Inspect Confirmed Venue Facilities\nOpen the Facilities tab on any listing to verify wheelchair paths, dedicated wudu areas, and on-site medical assistance availability.\n\n2. Coordinate Drop-Off Timing\nArrive before peak congestion windows and use authorized drop-off lanes close to designated senior sections.\n\n3. Save Emergency Organizer Contacts\nNote the authorized public help desk contact listed on the Contact tab of the event page before setting out.\n\nNote: Sample guide content for demonstration purposes.',
-      coverImageUrl: '/images/card-courtyard.webp',
-      isFeatured: true,
-      isPublished: true,
-      publishedAt: new Date(Date.now() - 86400_000 * 2),
-    },
-    {
-      title: 'Water, Wudu, and Gathering Grounds Preparedness',
-      slug: 'water-wudu-and-gathering-grounds-preparedness',
-      category: 'Preparation',
-      authorName: 'Portal Editorial Desk',
-      excerpt:
-        'Practical pointers for keeping grounds clean, staying hydrated, and locating food stalls and lost-and-found desks.',
-      content:
-        'Large district and state gatherings run comfortably when attendees stay aware of the venue map and utility zones.\n\n1. Locate Wudu and Drinking Water Points Early\nUpon arriving at the ground, identify the nearest wudu enclosures and filtered drinking water stations.\n\n2. Keep Personal Identification Handy\nElderly visitors traveling in groups should carry a small card with their group coordinator phone number and tent sector.\n\n3. Monitor Official Announcements\nCheck the Announcements section on the portal for weather advisories, gate updates, or departure transport adjustments.\n\nNote: Sample guide content for demonstration purposes.',
-      coverImageUrl: '/images/card-dome.webp',
-      isFeatured: true,
-      isPublished: true,
-      publishedAt: new Date(Date.now() - 86400_000),
-    },
-  ];
-
-  for (const post of blogSeeds) {
-    await BlogPost.findOneAndUpdate({ slug: post.slug }, post, { upsert: true, new: true });
+  for (const { daysAgo, ...post } of BLOG_SEEDS) {
+    await BlogPost.findOneAndUpdate(
+      { slug: post.slug },
+      { ...post, publishedAt: new Date(Date.now() - 86400_000 * daysAgo) },
+      { upsert: true, new: true },
+    );
   }
 
   logger.info('Database seeding completed.');
