@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import * as evCtrl from '../controllers/adminEventController.js';
 import * as contentCtrl from '../controllers/adminContentController.js';
-import { authenticate, requirePermission, verifyCsrf } from '../middleware/auth.js';
+import { authenticate, requireAnyPermission, requirePermission, verifyCsrf } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -90,8 +90,8 @@ adminRouter.delete('/pages/:id', requirePermission('cms:manage'), asyncHandler(c
 adminRouter.get('/homepage-sections', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminListHomepageSections));
 adminRouter.put('/homepage-sections', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminUpdateHomepageSections));
 
-adminRouter.get('/menus', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminListMenus));
-adminRouter.put('/menus/:location', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminUpdateMenu));
+adminRouter.get('/menus', requireAnyPermission('cms:manage', 'settings:manage'), asyncHandler(contentCtrl.adminListMenus));
+adminRouter.put('/menus/:location', requireAnyPermission('cms:manage', 'settings:manage'), asyncHandler(contentCtrl.adminUpdateMenu));
 
 adminRouter.get('/faqs', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminListFaqs));
 adminRouter.post('/faqs', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminCreateFaq));

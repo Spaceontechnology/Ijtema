@@ -15,6 +15,7 @@ import { apiRequest } from '../services/adminApi';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { ConfirmDialog, TableSkeleton } from '../components/AdminUI';
+import { NavigationMenuManager } from '../components/NavigationMenuManager';
 
 export function EnquiriesAdminPage() {
   const qc = useQueryClient();
@@ -995,6 +996,8 @@ export function SettingsAdminPage() {
             </button>
           </div>
       </form>
+
+      <NavigationMenuManager embedded />
 
       <form
         onSubmit={(e) => {

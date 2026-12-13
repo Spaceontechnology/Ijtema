@@ -1,15 +1,18 @@
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
 import {
+  MENU_LOCATIONS,
   adminSettingsUpdateSchema,
   announcementUpsertSchema,
   blogPostUpsertSchema,
   enquiryUpdateSchema,
   faqUpsertSchema,
+  menuUpdateSchema,
   pageUpsertSchema,
   testEmailSchema,
   userCreateSchema,
   userUpdateSchema,
+  type MenuLocation,
 } from '@ijtema/shared';
 import { deleteStoredFile, storeUploadedFile } from '../config/cloudinary.js';
 import { resolveSmtpConfig, sendMailWithExplicitConfig } from '../config/mailer.js';
@@ -490,17 +493,77 @@ export async function adminUpdateHomepageSections(req: Request, res: Response): 
   res.json({ success: true, data: results });
 }
 
+const MENU_LOCATION_ORDER: Record<string, number> = {
+  header: 1,
+  footer_quick: 2,
+  footer_legal: 3,
+  mobile_more: 4,
+};
+
+const DEFAULT_MENU_NAMES: Record<MenuLocation, string> = {
+  header: 'Primary Header Navigation',
+  footer_quick: 'Footer Quick Links',
+  footer_legal: 'Footer Legal & Info',
+  mobile_more: 'Mobile Drawer Extra Links',
+};
+
 export async function adminListMenus(_req: Request, res: Response): Promise<void> {
-  const menus = await Menu.find().sort({ location: 1 }).lean();
-  res.json({ success: true, data: menus });
+  const menus = await Menu.find().lean();
+  const normalized = menus
+    .map((menu) => ({
+      ...menu,
+      items: [...(menu.items ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    }))
+    .sort(
+      (a, b) =>
+        (MENU_LOCATION_ORDER[a.location] ?? 99) - (MENU_LOCATION_ORDER[b.location] ?? 99),
+    );
+  res.json({ success: true, data: normalized });
 }
 
 export async function adminUpdateMenu(req: Request, res: Response): Promise<void> {
+  const location = String(req.params.location ?? '') as MenuLocation;
+  if (!MENU_LOCATIONS.includes(location)) {
+    throw new AppError(400, 'Invalid menu location', 'INVALID_MENU_LOCATION');
+  }
+
+  const input = menuUpdateSchema.parse(req.body);
+  const normalizedItems = input.items.map((item, idx) => {
+    const looksExternal = /^https?:\/\//i.test(item.href);
+    return {
+      label: item.label,
+      href: item.href,
+      order: idx + 1,
+      isExternal: Boolean(item.isExternal || looksExternal),
+      isVisible: item.isVisible !== false,
+      ...(item.translations ? { translations: item.translations } : {}),
+    };
+  });
+
+  const menuName = input.name || DEFAULT_MENU_NAMES[location];
   const updated = await Menu.findOneAndUpdate(
-    { location: req.params.location },
-    { name: req.body.name, items: req.body.items },
+    { location },
+    {
+      $set: {
+        name: menuName,
+        items: normalizedItems,
+        isCustomized: true,
+      },
+    },
     { new: true, upsert: true },
   );
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'menu.update',
+    entityType: 'Menu',
+    entityId: String(updated._id),
+    summary: `Updated ${menuName} (${normalizedItems.length} links)`,
+  });
+
   res.json({ success: true, data: updated });
 }
 

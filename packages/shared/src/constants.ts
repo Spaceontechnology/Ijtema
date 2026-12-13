@@ -146,3 +146,37 @@ export const INDIAN_STATES_AND_UTS: IndianStateSeed[] = [
   { name: 'Lakshadweep', slug: 'lakshadweep', code: 'LD', type: 'union_territory' },
   { name: 'Puducherry', slug: 'puducherry', code: 'PY', type: 'union_territory' },
 ];
+
+export const MENU_LOCATIONS = [
+  'header',
+  'footer_quick',
+  'footer_legal',
+  'mobile_more',
+] as const;
+export type MenuLocation = (typeof MENU_LOCATIONS)[number];
+
+export const DEFAULT_HEADER_MENU_ITEMS = [
+  { label: 'Home', href: '/', order: 1, isVisible: true, isExternal: false },
+  { label: 'All Ijtema', href: '/ijtema', order: 2, isVisible: true, isExternal: false },
+  { label: 'Calendar', href: '/calendar', order: 3, isVisible: true, isExternal: false },
+  { label: 'Announcements', href: '/announcements', order: 4, isVisible: true, isExternal: false },
+  { label: 'Blog', href: '/blog', order: 5, isVisible: true, isExternal: false },
+  { label: 'Contact', href: '/contact', order: 6, isVisible: true, isExternal: false },
+];
+
+export const DEFAULT_FOOTER_QUICK_ITEMS = [
+  { label: 'All Ijtema', href: '/ijtema', order: 1, isVisible: true, isExternal: false },
+  { label: 'Ijtema Calendar', href: '/calendar', order: 2, isVisible: true, isExternal: false },
+  { label: 'Browse States', href: '/states', order: 3, isVisible: true, isExternal: false },
+  { label: 'Guides & Blog', href: '/blog', order: 4, isVisible: true, isExternal: false },
+  { label: 'Guidelines', href: '/guidelines', order: 5, isVisible: true, isExternal: false },
+  { label: 'FAQs', href: '/faqs', order: 6, isVisible: true, isExternal: false },
+  { label: 'Contact & Help', href: '/contact', order: 7, isVisible: true, isExternal: false },
+];
+
+export const DEFAULT_FOOTER_LEGAL_ITEMS = [
+  { label: 'About Us', href: '/pages/about-us', order: 1, isVisible: true, isExternal: false },
+  { label: 'Privacy Policy', href: '/pages/privacy-policy', order: 2, isVisible: true, isExternal: false },
+  { label: 'Terms and Conditions', href: '/pages/terms-and-conditions', order: 3, isVisible: true, isExternal: false },
+  { label: 'Disclaimer', href: '/pages/disclaimer', order: 4, isVisible: true, isExternal: false },
+];

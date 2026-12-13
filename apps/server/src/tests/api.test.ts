@@ -5,7 +5,7 @@ import { connectDatabase, disconnectDatabase } from '../config/db.js';
 import { env } from '../config/env.js';
 import * as mailerModule from '../config/mailer.js';
 import { District, EventCategory, State } from '../models/index.js';
-import { ensureSeeded } from '../seeders/seed.js';
+import { ensureSeeded, syncDefaultMenuAndBlogs } from '../seeders/seed.js';
 
 const app = createApp();
 
@@ -519,5 +519,83 @@ describe('Ijtema India REST API', () => {
     expect(mcpCardRes.body.endpointUrl).toBeTruthy();
     expect(mcpCardRes.body.capabilities?.tools).toBeTruthy();
     expect(Array.isArray(mcpCardRes.body.tools)).toBe(true);
+  });
+
+  it('allows admins to arrange, add, remove, and validate navigation menus while preserving customizations across sync', async () => {
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(loginRes.status).toBe(200);
+    const token = loginRes.body.data.accessToken as string;
+
+    const listRes = await request(app)
+      .get('/api/v1/admin/menus')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listRes.status).toBe(200);
+    const headerBefore = listRes.body.data.find((m: { location: string }) => m.location === 'header');
+    expect(headerBefore).toBeTruthy();
+    const originalItems = headerBefore.items;
+
+    // Reject unsafe javascript: href and invalid menu location
+    const badHrefRes = await request(app)
+      .put('/api/v1/admin/menus/header')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Primary Header Navigation',
+        items: [{ label: 'Bad', href: 'javascript:alert(1)', order: 1, isVisible: true }],
+      });
+    expect(badHrefRes.status).toBe(422);
+
+    const badLocRes = await request(app)
+      .put('/api/v1/admin/menus/unknown_spot')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Nope', items: [] });
+    expect(badLocRes.status).toBe(400);
+
+    // Arrange (swap Blog before Calendar), add States, remove Contact
+    const arrangedItems = [
+      { label: 'Home', href: '/', order: 1, isVisible: true },
+      { label: 'Blog', href: '/blog', order: 2, isVisible: true },
+      { label: 'Calendar', href: '/calendar', order: 3, isVisible: true },
+      { label: 'All Ijtema', href: '/ijtema', order: 4, isVisible: true },
+      { label: 'Announcements', href: '/announcements', order: 5, isVisible: true },
+      { label: 'States', href: '/states', order: 6, isVisible: true },
+    ];
+
+    const saveRes = await request(app)
+      .put('/api/v1/admin/menus/header')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Primary Header Navigation', items: arrangedItems });
+    expect(saveRes.status).toBe(200);
+    expect(saveRes.body.data.isCustomized).toBe(true);
+    expect(saveRes.body.data.items.map((i: { label: string }) => i.label)).toEqual([
+      'Home',
+      'Blog',
+      'Calendar',
+      'All Ijtema',
+      'Announcements',
+      'States',
+    ]);
+
+    // Server restart sync should preserve customized admin arrangement
+    await syncDefaultMenuAndBlogs();
+    const homeAfterSync = await request(app).get('/api/v1/home');
+    expect(homeAfterSync.status).toBe(200);
+    expect(homeAfterSync.body.data.menus.header.items.map((i: { label: string }) => i.label)).toEqual([
+      'Home',
+      'Blog',
+      'Calendar',
+      'All Ijtema',
+      'Announcements',
+      'States',
+    ]);
+
+    // Restore original header items cleanly
+    const restoreRes = await request(app)
+      .put('/api/v1/admin/menus/header')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Primary Header Navigation', items: originalItems });
+    expect(restoreRes.status).toBe(200);
   });
 });

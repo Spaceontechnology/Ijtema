@@ -324,6 +324,23 @@ export interface VisitorStatsDTO {
   }>;
 }
 
+export interface MenuItemDTO {
+  label: string;
+  href: string;
+  order: number;
+  isExternal?: boolean;
+  isVisible: boolean;
+  translations?: Record<string, string>;
+}
+
+export interface MenuDTO {
+  _id?: string;
+  name: string;
+  location: 'header' | 'footer_quick' | 'footer_legal' | 'mobile_more';
+  items: MenuItemDTO[];
+  isCustomized?: boolean;
+}
+
 export interface ActiveAdminSummaryDTO {
   _id: string;
   name: string;

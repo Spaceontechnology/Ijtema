@@ -355,3 +355,30 @@ export const enquiryUpdateSchema = z.object({
   status: z.enum(['new', 'in_review', 'resolved']),
   adminNotes: z.string().trim().max(2000).optional().or(z.literal('')),
 });
+
+export const menuItemSchema = z.object({
+  label: z.string().trim().min(1, 'Menu label is required').max(80),
+  href: z
+    .string()
+    .trim()
+    .min(1, 'Destination path or URL is required')
+    .max(500)
+    .refine(
+      (val) =>
+        val.startsWith('/') ||
+        val.startsWith('https://') ||
+        val.startsWith('http://') ||
+        val.startsWith('mailto:') ||
+        val.startsWith('tel:'),
+      'Link must start with /, https://, http://, mailto:, or tel:',
+    ),
+  order: z.coerce.number().int().min(0).max(1000).default(0),
+  isExternal: z.boolean().optional().default(false),
+  isVisible: z.boolean().optional().default(true),
+  translations: z.record(z.string().max(120)).optional(),
+});
+
+export const menuUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  items: z.array(menuItemSchema).max(30),
+});

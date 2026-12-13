@@ -4,6 +4,9 @@ import utc from 'dayjs/plugin/utc.js';
 import timezone from 'dayjs/plugin/timezone.js';
 import {
   APP_TIMEZONE,
+  DEFAULT_FOOTER_LEGAL_ITEMS,
+  DEFAULT_FOOTER_QUICK_ITEMS,
+  DEFAULT_HEADER_MENU_ITEMS,
   INDIAN_STATES_AND_UTS,
   PERMISSIONS,
   type PermissionCode,
@@ -121,15 +124,6 @@ const STATE_TRANSLATIONS: Record<string, { hi: string; gu: string; ur: string }>
   karnataka: { hi: 'कर्नाटक', gu: 'કર્ણાટક', ur: 'کرناٹک' },
 };
 
-const DEFAULT_HEADER_MENU_ITEMS = [
-  { label: 'Home', href: '/', order: 1, isVisible: true },
-  { label: 'All Ijtema', href: '/ijtema', order: 2, isVisible: true },
-  { label: 'Calendar', href: '/calendar', order: 3, isVisible: true },
-  { label: 'Announcements', href: '/announcements', order: 4, isVisible: true },
-  { label: 'Blog', href: '/blog', order: 5, isVisible: true },
-  { label: 'Contact', href: '/contact', order: 6, isVisible: true },
-];
-
 const BLOG_SEEDS = [
   {
     title: 'Planning Your Visit to a 3-Day State or District Ijtema',
@@ -223,9 +217,10 @@ export async function syncDefaultMenuAndBlogs(): Promise<void> {
     await Menu.create({
       name: 'Primary Header Navigation',
       location: 'header',
+      isCustomized: false,
       items: DEFAULT_HEADER_MENU_ITEMS,
     });
-  } else {
+  } else if (!headerMenu.isCustomized) {
     const defaultHrefSet = new Set(DEFAULT_HEADER_MENU_ITEMS.map((i) => i.href));
     const currentHrefs = [...headerMenu.items]
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
@@ -1026,25 +1021,12 @@ export async function ensureSeeded(force = false): Promise<void> {
     {
       name: 'Footer Quick Links',
       location: 'footer_quick' as const,
-      items: [
-        { label: 'All Ijtema', href: '/ijtema', order: 1, isVisible: true },
-        { label: 'Ijtema Calendar', href: '/calendar', order: 2, isVisible: true },
-        { label: 'Browse States', href: '/states', order: 3, isVisible: true },
-        { label: 'Guides & Blog', href: '/blog', order: 4, isVisible: true },
-        { label: 'Guidelines', href: '/guidelines', order: 5, isVisible: true },
-        { label: 'FAQs', href: '/faqs', order: 6, isVisible: true },
-        { label: 'Contact & Help', href: '/contact', order: 7, isVisible: true },
-      ],
+      items: DEFAULT_FOOTER_QUICK_ITEMS,
     },
     {
       name: 'Footer Legal & Info',
       location: 'footer_legal' as const,
-      items: [
-        { label: 'About Us', href: '/pages/about-us', order: 1, isVisible: true },
-        { label: 'Privacy Policy', href: '/pages/privacy-policy', order: 2, isVisible: true },
-        { label: 'Terms and Conditions', href: '/pages/terms-and-conditions', order: 3, isVisible: true },
-        { label: 'Disclaimer', href: '/pages/disclaimer', order: 4, isVisible: true },
-      ],
+      items: DEFAULT_FOOTER_LEGAL_ITEMS,
     },
   ];
   for (const m of menuSeeds) {

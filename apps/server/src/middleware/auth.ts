@@ -123,6 +123,28 @@ export function requirePermission(...required: PermissionCode[]) {
   };
 }
 
+export function requireAnyPermission(...allowed: PermissionCode[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
+    }
+    if (req.user.roleSlug === 'super_admin') {
+      return next();
+    }
+    const hasAny = allowed.some((perm) => req.user!.permissions.includes(perm));
+    if (!hasAny) {
+      return next(
+        new AppError(
+          403,
+          'You do not have permission to perform this action',
+          'FORBIDDEN',
+        ),
+      );
+    }
+    next();
+  };
+}
+
 export function verifyCsrf(req: Request, _res: Response, next: NextFunction): void {
   const safeMethods = ['GET', 'HEAD', 'OPTIONS'];
   if (safeMethods.includes(req.method)) {

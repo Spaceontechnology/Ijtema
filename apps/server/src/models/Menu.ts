@@ -13,6 +13,7 @@ export interface IMenu extends Document {
   name: string;
   location: 'header' | 'footer_quick' | 'footer_legal' | 'mobile_more';
   items: IMenuItem[];
+  isCustomized?: boolean;
 }
 
 const menuSchema = new Schema<IMenu>(
@@ -24,6 +25,7 @@ const menuSchema = new Schema<IMenu>(
       unique: true,
       enum: ['header', 'footer_quick', 'footer_legal', 'mobile_more'],
     },
+    isCustomized: { type: Boolean, default: false },
     items: [
       {
         label: { type: String, required: true, trim: true },

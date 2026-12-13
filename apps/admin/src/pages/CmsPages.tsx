@@ -12,6 +12,7 @@ import {
 import { apiRequest } from '../services/adminApi';
 import { useToastStore } from '../stores/useToastStore';
 import { TableSkeleton } from '../components/AdminUI';
+import { NavigationMenuManager } from '../components/NavigationMenuManager';
 
 export function AnnouncementsAdminPage() {
   const qc = useQueryClient();
@@ -639,68 +640,15 @@ export function HomepageBuilderPage() {
 }
 
 export function MenusAdminPage() {
-  const qc = useQueryClient();
-  const pushToast = useToastStore((s) => s.pushToast);
-
-  const query = useQuery({
-    queryKey: ['admin-menus'],
-    queryFn: () =>
-      apiRequest<
-        Array<{
-          _id: string;
-          name: string;
-          location: string;
-          items: Array<{ label: string; href: string; order: number; isVisible: boolean }>;
-        }>
-      >('/admin/menus'),
-  });
-
-  const saveMut = useMutation({
-    mutationFn: (menu: {
-      location: string;
-      name: string;
-      items: Array<{ label: string; href: string; order: number; isVisible: boolean }>;
-    }) =>
-      apiRequest(`/admin/menus/${menu.location}`, {
-        method: 'PUT',
-        body: JSON.stringify(menu),
-      }),
-    onSuccess: () => {
-      pushToast({ title: 'Menu updated', variant: 'success' });
-      void qc.invalidateQueries({ queryKey: ['admin-menus'] });
-    },
-  });
-
-  if (query.isLoading) return <TableSkeleton />;
-
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Navigation Menus</h1>
-      {(query.data?.data ?? []).map((menu) => (
-        <div key={menu.location} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold">{menu.name}</h2>
-            <button
-              type="button"
-              onClick={() => saveMut.mutate(menu)}
-              className="min-h-[38px] rounded-xl bg-[#064E3B] px-4 text-xs font-semibold text-white"
-            >
-              Save Menu
-            </button>
-          </div>
-          <ul className="space-y-2 text-sm">
-            {menu.items.map((it, idx) => (
-              <li
-                key={idx}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] px-3 py-2"
-              >
-                <span className="font-semibold">{it.label}</span>
-                <span className="text-xs text-[#475569]">{it.href}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <div>
+        <h1 className="text-2xl font-bold text-[#111827]">Navigation Menus</h1>
+        <p className="mt-1 text-sm text-[#475569]">
+          Manage and arrange navigation links for the primary header and footer columns.
+        </p>
+      </div>
+      <NavigationMenuManager />
     </div>
   );
 }

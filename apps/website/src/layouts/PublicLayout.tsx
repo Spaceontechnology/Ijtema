@@ -47,10 +47,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
 
-  const sortByOrder = <T extends { order?: number; isVisible: boolean }>(items?: T[]) =>
+  const sortByOrder = <T extends { order?: number; isVisible: boolean; isExternal?: boolean; label: string; href: string }>(items?: T[]) =>
     items
       ? [...items].filter((i) => i.isVisible).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
       : undefined;
+
+  const isExternalDestination = (item: { href: string; isExternal?: boolean }) =>
+    Boolean(item.isExternal || /^(https?:|mailto:|tel:)/i.test(item.href));
 
   const settings = homeQuery.data?.data?.settings;
   const headerItems = sortByOrder(homeQuery.data?.data?.menus?.header?.items) ?? [
@@ -225,26 +228,42 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             aria-label="Primary navigation"
             className="hidden items-center gap-0.5 lg:flex"
           >
-            {headerItems.map((item) => (
-              <NavLink
-                key={item.href}
-                to={item.href}
-                end={item.href === '/'}
-                className={({ isActive }) =>
-                  `inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors ${
-                    isTransparent
-                      ? isActive
-                        ? 'bg-white/90 text-[#064E3B] shadow-sm'
-                        : 'text-[#111827] hover:bg-white/75 hover:text-[#064E3B]'
-                      : isActive
-                        ? 'bg-[#E8F5EC] text-[#064E3B]'
-                        : 'text-[#334155] hover:bg-[#F8FAF9] hover:text-[#111827]'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {headerItems.map((item, idx) => {
+              const baseClass = (isActive: boolean) =>
+                `inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors ${
+                  isTransparent
+                    ? isActive
+                      ? 'bg-white/90 text-[#064E3B] shadow-sm'
+                      : 'text-[#111827] hover:bg-white/75 hover:text-[#064E3B]'
+                    : isActive
+                      ? 'bg-[#E8F5EC] text-[#064E3B]'
+                      : 'text-[#334155] hover:bg-[#F8FAF9] hover:text-[#111827]'
+                }`;
+              if (isExternalDestination(item)) {
+                const openBlank = /^https?:/i.test(item.href);
+                return (
+                  <a
+                    key={`${item.href}-${idx}`}
+                    href={item.href}
+                    target={openBlank ? '_blank' : undefined}
+                    rel={openBlank ? 'noopener noreferrer' : undefined}
+                    className={baseClass(false)}
+                  >
+                    {item.label}
+                  </a>
+                );
+              }
+              return (
+                <NavLink
+                  key={`${item.href}-${idx}`}
+                  to={item.href}
+                  end={item.href === '/'}
+                  className={({ isActive }) => baseClass(isActive)}
+                >
+                  {item.label}
+                </NavLink>
+              );
+            })}
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -438,22 +457,38 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
-            {headerItems.map((item) => (
-              <NavLink
-                key={item.href}
-                to={item.href}
-                end={item.href === '/'}
-                className={({ isActive }) =>
-                  `flex min-h-[52px] items-center rounded-2xl border px-3.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:text-base ${
-                    isActive
-                      ? 'border-[#064E3B]/30 bg-[#E8F5EC] text-[#064E3B]'
-                      : 'border-[#CBD5E1]/80 bg-white text-[#111827] hover:bg-[#F8FAF9]'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {headerItems.map((item, idx) => {
+              const drawerClass = (isActive: boolean) =>
+                `flex min-h-[52px] items-center rounded-2xl border px-3.5 text-sm font-semibold transition-transform active:scale-[0.98] sm:text-base ${
+                  isActive
+                    ? 'border-[#064E3B]/30 bg-[#E8F5EC] text-[#064E3B]'
+                    : 'border-[#CBD5E1]/80 bg-white text-[#111827] hover:bg-[#F8FAF9]'
+                }`;
+              if (isExternalDestination(item)) {
+                const openBlank = /^https?:/i.test(item.href);
+                return (
+                  <a
+                    key={`${item.href}-${idx}`}
+                    href={item.href}
+                    target={openBlank ? '_blank' : undefined}
+                    rel={openBlank ? 'noopener noreferrer' : undefined}
+                    className={drawerClass(false)}
+                  >
+                    {item.label}
+                  </a>
+                );
+              }
+              return (
+                <NavLink
+                  key={`${item.href}-${idx}`}
+                  to={item.href}
+                  end={item.href === '/'}
+                  className={({ isActive }) => drawerClass(isActive)}
+                >
+                  {item.label}
+                </NavLink>
+              );
+            })}
             <Link
               to="/states"
               className="flex min-h-[52px] items-center rounded-2xl border border-[#CBD5E1]/80 bg-white px-3.5 text-sm font-semibold text-[#111827] transition-transform active:scale-[0.98] hover:bg-[#F8FAF9] sm:text-base"
@@ -605,14 +640,25 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <h2 className="text-sm font-bold text-white">Directory</h2>
               <div className="mt-2.5 h-[2px] w-10 bg-[#D8B979]" aria-hidden="true" />
               <ul className="mt-4 space-y-1 text-sm">
-                {footerQuick.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      to={item.href}
-                      className="inline-flex min-h-[44px] items-center text-[#E8F5EC]/90 transition-colors hover:text-[#D8B979]"
-                    >
-                      {item.label}
-                    </Link>
+                {footerQuick.map((item, idx) => (
+                  <li key={`${item.href}-${idx}`}>
+                    {isExternalDestination(item) ? (
+                      <a
+                        href={item.href}
+                        target={/^https?:/i.test(item.href) ? '_blank' : undefined}
+                        rel={/^https?:/i.test(item.href) ? 'noopener noreferrer' : undefined}
+                        className="inline-flex min-h-[44px] items-center text-[#E8F5EC]/90 transition-colors hover:text-[#D8B979]"
+                      >
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link
+                        to={item.href}
+                        className="inline-flex min-h-[44px] items-center text-[#E8F5EC]/90 transition-colors hover:text-[#D8B979]"
+                      >
+                        {item.label}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -622,14 +668,25 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <h2 className="text-sm font-bold text-white">Quick Links</h2>
               <div className="mt-2.5 h-[2px] w-10 bg-[#D8B979]" aria-hidden="true" />
               <ul className="mt-4 space-y-1 text-sm">
-                {footerLegal.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      to={item.href}
-                      className="inline-flex min-h-[44px] items-center text-[#E8F5EC]/90 transition-colors hover:text-[#D8B979]"
-                    >
-                      {item.label}
-                    </Link>
+                {footerLegal.map((item, idx) => (
+                  <li key={`${item.href}-${idx}`}>
+                    {isExternalDestination(item) ? (
+                      <a
+                        href={item.href}
+                        target={/^https?:/i.test(item.href) ? '_blank' : undefined}
+                        rel={/^https?:/i.test(item.href) ? 'noopener noreferrer' : undefined}
+                        className="inline-flex min-h-[44px] items-center text-[#E8F5EC]/90 transition-colors hover:text-[#D8B979]"
+                      >
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link
+                        to={item.href}
+                        className="inline-flex min-h-[44px] items-center text-[#E8F5EC]/90 transition-colors hover:text-[#D8B979]"
+                      >
+                        {item.label}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
