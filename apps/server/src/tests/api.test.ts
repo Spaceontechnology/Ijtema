@@ -494,12 +494,30 @@ describe('Ijtema India REST API', () => {
       .delete(`/api/v1/admin/users/${lockUserRes.body.data._id}`)
       .set('Authorization', `Bearer ${token}`);
 
-    // SEO sitemap & robots checks
+    // SEO & agent-readiness endpoints
     const sitemapRes = await request(app).get('/sitemap.xml');
     expect(sitemapRes.status).toBe(200);
     expect(sitemapRes.text).toContain('<priority>1.0</priority>');
+
     const robotsRes = await request(app).get('/robots.txt');
     expect(robotsRes.status).toBe(200);
+    expect(robotsRes.text).toContain('Content-Signal:');
     expect(robotsRes.text).toContain('Disallow: /admin');
+
+    const llmsRes = await request(app).get('/llms.txt');
+    expect(llmsRes.status).toBe(200);
+    expect(llmsRes.headers['content-type']).toContain('text/plain');
+    expect(llmsRes.text).toMatch(/^# /m);
+    expect(llmsRes.text).toMatch(/^> /m);
+    expect(llmsRes.text).toContain('](');
+
+    const mcpCardRes = await request(app).get('/.well-known/mcp/server-card.json');
+    expect(mcpCardRes.status).toBe(200);
+    expect(mcpCardRes.headers['content-type']).toContain('application/json');
+    expect(mcpCardRes.body.name).toBe('ijtema-india');
+    expect(mcpCardRes.body.version).toBeTruthy();
+    expect(mcpCardRes.body.endpointUrl).toBeTruthy();
+    expect(mcpCardRes.body.capabilities?.tools).toBeTruthy();
+    expect(Array.isArray(mcpCardRes.body.tools)).toBe(true);
   });
 });

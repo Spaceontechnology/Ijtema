@@ -906,6 +906,7 @@ export function getRobotsTxt(_req: Request, res: Response): void {
   const baseUrl = env.publicSiteUrl.replace(/\/$/, '');
   const txt = [
     'User-agent: *',
+    'Content-Signal: search=yes, ai-input=yes, ai-train=no',
     'Allow: /',
     'Disallow: /admin',
     'Disallow: /api/',
@@ -913,4 +914,155 @@ export function getRobotsTxt(_req: Request, res: Response): void {
   ].join('\n');
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.send(txt);
+}
+
+export async function getLlmsTxt(_req: Request, res: Response): Promise<void> {
+  const baseUrl = env.publicSiteUrl.replace(/\/$/, '');
+  const now = new Date();
+
+  const [events, states, blogs, settings] = await Promise.all([
+    IjtemaEvent.find(basePublishedFilter())
+      .populate('state', 'name slug')
+      .populate('district', 'name slug')
+      .sort({ startDateTime: 1 })
+      .limit(12)
+      .lean(),
+    State.find({ isActive: true }).select('name slug').sort({ name: 1 }).limit(12).lean(),
+    BlogPost.find({ isPublished: true }).select('title slug excerpt').sort({ publishedAt: -1 }).limit(6).lean(),
+    Setting.findOne({ key: 'global' }).lean(),
+  ]);
+
+  const serializedEvents = events.map((e) => serializeEvent(e, { now }));
+  const contactEmail = settings?.contactEmail || 'info@ijtema.in';
+  const contactPhone = settings?.contactPhone || '+91 70691 82990';
+
+  const lines: string[] = [
+    `# ${settings?.siteName || 'Ijtema India'} (${baseUrl.replace(/^https?:\/\//, '')})`,
+    '',
+    `> All India Tablighi Jamaat Ijtema Information Portal providing verified dates, Indian Standard Time (IST) bayanat and dua schedules, state and district directories, venue maps, and attendee travel guides. Contact: ${contactEmail} | ${contactPhone}.`,
+    '',
+    '## Core Directory Pages',
+    `- [Home Portal](${baseUrl}/): Live ongoing and upcoming Tablighi Jamaat Ijtema listings across India`,
+    `- [All Ijtema Listings](${baseUrl}/ijtema): Search and filter all verified gatherings by state, district, or status`,
+    `- [Ijtema Calendar (IST)](${baseUrl}/calendar): Monthly Indian Standard Time gathering schedule`,
+    `- [Live Announcements](${baseUrl}/announcements): Venue updates, timing changes, mashwara, and transport notices`,
+    `- [Browse by State & UT](${baseUrl}/states): All 36 Indian states and union territories directory`,
+    `- [Browse by District](${baseUrl}/districts): District-wise Tablighi Jamaat Ijtema schedule index`,
+    `- [Attendee Guides & Blog](${baseUrl}/blog): Preparation, packing, accessibility, and etiquette guides`,
+    `- [Frequently Asked Questions](${baseUrl}/faqs): Timings, accommodation, wudu, food, and shuttle guidance`,
+    `- [Contact & Submit Update](${baseUrl}/contact): Reach the information desk or submit an Ijtema update`,
+    '',
+  ];
+
+  if (serializedEvents.length > 0) {
+    lines.push('## Featured & Upcoming Tablighi Jamaat Ijtema Gatherings');
+    for (const ev of serializedEvents) {
+      const stSlug = typeof ev.state === 'object' ? ev.state.slug : 'india';
+      const dtSlug = typeof ev.district === 'object' ? ev.district.slug : 'district';
+      const stName = typeof ev.state === 'object' ? ev.state.name : '';
+      lines.push(
+        `- [${ev.title}](${baseUrl}/ijtema/${stSlug}/${dtSlug}/${ev.slug}): ${ev.computedStatus.lifecycleStatus.toUpperCase()} in ${ev.venueName}${stName ? `, ${stName}` : ''} (${ev.summary})`,
+      );
+    }
+    lines.push('');
+  }
+
+  if (states.length > 0) {
+    lines.push('## State Directories');
+    for (const st of states) {
+      lines.push(`- [${st.name} Ijtema](${baseUrl}/states/${st.slug}): State gatherings and district schedules in ${st.name}`);
+    }
+    lines.push('');
+  }
+
+  if (blogs.length > 0) {
+    lines.push('## Attendee Guides & Articles');
+    for (const post of blogs) {
+      lines.push(`- [${post.title}](${baseUrl}/blog/${post.slug}): ${post.excerpt}`);
+    }
+    lines.push('');
+  }
+
+  lines.push('## Machine-Readable Endpoints');
+  lines.push(`- [Markdown Content Negotiation](${baseUrl}/): Send Accept: text/markdown on any page URL`);
+  lines.push(`- [MCP Server Card](${baseUrl}/.well-known/mcp/server-card.json): SEP-1649 agent capability discovery`);
+  lines.push(`- [Public REST API OpenAPI](${baseUrl}/api/v1/openapi.json): Full OpenAPI 3.0.3 schema`);
+  lines.push(`- [XML Sitemap](${baseUrl}/sitemap.xml): Complete canonical URL index`);
+
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.send(lines.join('\n'));
+}
+
+export function getMcpServerCard(_req: Request, res: Response): void {
+  const baseUrl = env.publicSiteUrl.replace(/\/$/, '');
+  const card = {
+    $schema: 'https://modelcontextprotocol.io/schemas/server-card.json',
+    name: 'ijtema-india',
+    version: '1.0.0',
+    serverInfo: {
+      name: 'ijtema-india',
+      title: 'Ijtema India - Tablighi Jamaat Ijtema Portal',
+      version: '1.0.0',
+    },
+    description:
+      'All India Tablighi Jamaat Ijtema information portal providing verified dates, Indian Standard Time (IST) bayanat and dua schedules, state and district directories, announcements, and attendee guides.',
+    endpointUrl: `${baseUrl}/api/v1`,
+    transport: {
+      type: 'streamable-http',
+      endpoint: `${baseUrl}/api/v1`,
+    },
+    documentationUrl: `${baseUrl}/llms.txt`,
+    contact: {
+      email: 'info@ijtema.in',
+      url: `${baseUrl}/contact`,
+    },
+    capabilities: {
+      tools: { listChanged: false },
+      resources: { subscribe: false, listChanged: false },
+      prompts: { listChanged: false },
+    },
+    tools: [
+      {
+        name: 'search_ijtema',
+        description:
+          'Search published Tablighi Jamaat Ijtema gatherings across India by keyword, state slug, district slug, or status (ongoing, upcoming, completed).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            q: { type: 'string', description: 'City, venue, or event title search term' },
+            state: { type: 'string', description: 'Indian state slug (e.g. gujarat, maharashtra)' },
+            status: { type: 'string', enum: ['ongoing', 'upcoming', 'completed'] },
+          },
+        },
+      },
+      {
+        name: 'list_states_ijtema',
+        description: 'List all 36 Indian states and union territories with ongoing and upcoming event counts.',
+        inputSchema: { type: 'object', properties: {} },
+      },
+      {
+        name: 'get_ijtema_schedule',
+        description: 'Get full venue details, facilities, and IST programme schedule for an Ijtema event by slug.',
+        inputSchema: {
+          type: 'object',
+          required: ['slug'],
+          properties: { slug: { type: 'string', description: 'Event slug' } },
+        },
+      },
+      {
+        name: 'get_ijtema_announcements',
+        description: 'Retrieve published venue, timing, and mashwara announcements.',
+        inputSchema: { type: 'object', properties: {} },
+      },
+    ],
+    resources: [
+      { uri: `${baseUrl}/llms.txt`, name: 'llms.txt', mimeType: 'text/plain' },
+      { uri: `${baseUrl}/api/v1/home`, name: 'Portal Home Data', mimeType: 'application/json' },
+      { uri: `${baseUrl}/api/v1/openapi.json`, name: 'OpenAPI 3.0.3 Spec', mimeType: 'application/json' },
+      { uri: `${baseUrl}/sitemap.xml`, name: 'XML Sitemap', mimeType: 'application/xml' },
+    ],
+  };
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.json(card);
 }

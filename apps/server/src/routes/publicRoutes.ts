@@ -35,3 +35,4 @@ publicRouter.post('/analytics/visit', asyncHandler(pubCtrl.trackVisitorVisit));
 
 publicRouter.get('/seo/sitemap.xml', asyncHandler(pubCtrl.getSitemapXml));
 publicRouter.get('/seo/robots.txt', pubCtrl.getRobotsTxt);
+publicRouter.get('/seo/llms.txt', asyncHandler(pubCtrl.getLlmsTxt));

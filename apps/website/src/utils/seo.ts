@@ -7,6 +7,7 @@ export interface PageSeoInput {
   canonicalPath?: string;
   ogType?: 'website' | 'article';
   ogImage?: string;
+  robots?: string;
   jsonLd?: Record<string, unknown>;
 }
 
@@ -43,6 +44,7 @@ export function usePageSeo(input: PageSeoInput): void {
     canonicalPath,
     ogType = 'website',
     ogImage = '/images/hero-desktop.jpg',
+    robots = 'index, follow, max-image-preview:large, max-snippet:-1',
     jsonLd,
   } = input;
 
@@ -54,6 +56,7 @@ export function usePageSeo(input: PageSeoInput): void {
     const absoluteImage = ogImage.startsWith('http') ? ogImage : `${origin}${ogImage}`;
 
     document.title = title;
+    upsertMeta('name', 'robots', robots);
     upsertMeta('name', 'description', description);
     upsertMeta('name', 'keywords', keywords);
     upsertMeta('property', 'og:type', ogType);
@@ -78,5 +81,5 @@ export function usePageSeo(input: PageSeoInput): void {
       }
       ldEl.textContent = JSON.stringify(jsonLd);
     }
-  }, [title, description, keywords, canonicalPath, ogType, ogImage, jsonLd]);
+  }, [title, description, keywords, canonicalPath, ogType, ogImage, robots, jsonLd]);
 }

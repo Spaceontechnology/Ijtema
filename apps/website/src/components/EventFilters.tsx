@@ -50,6 +50,11 @@ export function EventFilters({
         }}
         aria-label="Find Ijtema search bar"
         className="space-y-2.5 sm:space-y-3"
+        {...({
+          toolname: 'search_ijtema_gatherings',
+          tooldescription:
+            'Search upcoming, ongoing, and completed Tablighi Jamaat Ijtema gatherings in India by city, state, district, or status.',
+        } as Record<string, string>)}
       >
         <div className="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.95fr)_auto]">
           <div className="col-span-2 lg:col-span-1">

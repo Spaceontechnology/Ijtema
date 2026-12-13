@@ -49,21 +49,131 @@ export function HomePage() {
 
   const data = homeQuery.data?.data;
   const states = data?.states ?? [];
+  const ongoingEvents = data?.ongoingEvents ?? [];
+  const upcomingEvents = data?.upcomingEvents ?? [];
+  const announcements = data?.announcements ?? [];
+  const blogs = data?.blogs ?? [];
+  const faqs = faqsQuery.data?.data ?? [];
+  const settings = data?.settings;
 
-  const homeJsonLd = useMemo(
-    () => ({
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      name: 'Ijtema India - Tablighi Jamaat Ijtema Information Portal',
-      url: typeof window !== 'undefined' ? window.location.origin : 'https://ijtema.in',
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: `${typeof window !== 'undefined' ? window.location.origin : 'https://ijtema.in'}/ijtema?q={search_term_string}`,
-        'query-input': 'required name=search_term_string',
+  const homeJsonLd = useMemo(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ijtema.in';
+    const contactEmail = settings?.contactEmail || 'info@ijtema.in';
+    const contactPhone = settings?.contactPhone || '+91-70691-82990';
+    const sameAs = Array.from(
+      new Set(
+        [
+          settings?.socialLinks?.youtube,
+          settings?.socialLinks?.whatsapp,
+          settings?.socialLinks?.telegram,
+          'https://github.com/Spaceontechnology/Ijtema',
+        ].filter((u): u is string => Boolean(u && /^https?:\/\//i.test(u))),
+      ),
+    );
+
+    const orgNode = {
+      '@type': 'Organization',
+      '@id': `${origin}/#organization`,
+      name: settings?.siteName || 'Ijtema India',
+      url: origin,
+      logo: `${origin}/icons/logo-mark.png`,
+      email: contactEmail,
+      telephone: contactPhone,
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: settings?.address || 'Ijtema India Information Desk, New Delhi, India',
+        addressLocality: 'New Delhi',
+        addressRegion: 'Delhi',
+        postalCode: '110002',
+        addressCountry: 'IN',
       },
-    }),
-    [],
-  );
+      contactPoint: {
+        '@type': 'ContactPoint',
+        telephone: contactPhone,
+        email: contactEmail,
+        contactType: 'customer support',
+        areaServed: 'IN',
+        availableLanguage: ['en', 'hi', 'gu', 'ur'],
+      },
+      sameAs,
+    };
+
+    const graph: Array<Record<string, unknown>> = [
+      orgNode,
+      {
+        '@type': 'WebSite',
+        '@id': `${origin}/#website`,
+        name: 'Ijtema India - Tablighi Jamaat Ijtema Information Portal',
+        url: origin,
+        publisher: { '@id': `${origin}/#organization` },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${origin}/ijtema?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@type': 'Service',
+        name: 'All India Tablighi Jamaat Ijtema Schedule & Venue Directory',
+        serviceType: 'Community Event Information Portal',
+        provider: { '@id': `${origin}/#organization` },
+        areaServed: { '@type': 'Country', name: 'India' },
+        url: origin,
+      },
+      {
+        '@type': 'CollectionPage',
+        name: 'Tablighi Jamaat Ijtema India 2026',
+        url: `${origin}/`,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: origin }],
+      },
+    ];
+
+    for (const ev of [...ongoingEvents, ...upcomingEvents].slice(0, 6)) {
+      graph.push({
+        '@type': 'Event',
+        name: ev.title,
+        description: ev.summary,
+        startDate: ev.startDateTime,
+        endDate: ev.endDateTime,
+        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        location: {
+          '@type': 'Place',
+          name: ev.venueName,
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: ev.venueAddress,
+            addressCountry: 'IN',
+          },
+        },
+      });
+    }
+
+    for (const post of blogs.slice(0, 3)) {
+      graph.push({
+        '@type': 'BlogPosting',
+        headline: post.title,
+        description: post.excerpt,
+        datePublished: post.publishedAt || post.createdAt,
+        author: { '@type': 'Person', name: post.authorName || 'Ijtema India Desk' },
+      });
+    }
+
+    if (faqs.length > 0) {
+      graph.push({
+        '@type': 'FAQPage',
+        mainEntity: faqs.slice(0, 10).map((f) => ({
+          '@type': 'Question',
+          name: f.question,
+          acceptedAnswer: { '@type': 'Answer', text: f.answer },
+        })),
+      });
+    }
+
+    return { '@context': 'https://schema.org', '@graph': graph };
+  }, [settings, ongoingEvents, upcomingEvents, blogs, faqs]);
 
   usePageSeo({
     title: 'Tablighi Jamaat Ijtema India 2026 | All India Ijtema Dates, Schedule & Venues',
@@ -72,11 +182,6 @@ export function HomePage() {
     canonicalPath: '/',
     jsonLd: homeJsonLd,
   });
-  const ongoingEvents = data?.ongoingEvents ?? [];
-  const upcomingEvents = data?.upcomingEvents ?? [];
-  const announcements = data?.announcements ?? [];
-  const blogs = data?.blogs ?? [];
-  const faqs = faqsQuery.data?.data ?? [];
   const sectionsMap = new Map((data?.sections ?? []).map((s) => [s.key, s]));
 
   const isVisible = (key: string) => sectionsMap.get(key)?.isVisible ?? true;

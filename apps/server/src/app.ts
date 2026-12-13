@@ -15,7 +15,7 @@ import { apiRateLimiter } from './middleware/rateLimit.js';
 import { adminRouter } from './routes/adminRoutes.js';
 import { authRouter } from './routes/authRoutes.js';
 import { publicRouter } from './routes/publicRoutes.js';
-import { getRobotsTxt, getSitemapXml } from './controllers/publicController.js';
+import { getLlmsTxt, getMcpServerCard, getRobotsTxt, getSitemapXml } from './controllers/publicController.js';
 import { asyncHandler } from './middleware/errorHandler.js';
 import { AppError } from './utils/AppError.js';
 
@@ -105,6 +105,8 @@ export function createApp() {
 
   app.get('/sitemap.xml', asyncHandler(getSitemapXml));
   app.get('/robots.txt', getRobotsTxt);
+  app.get('/llms.txt', asyncHandler(getLlmsTxt));
+  app.get('/.well-known/mcp/server-card.json', getMcpServerCard);
 
   const noStoreHeaders: express.RequestHandler = (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');

@@ -18,6 +18,14 @@ const apiProxy = {
     target: 'http://localhost:5000',
     changeOrigin: true,
   },
+  '/llms.txt': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+  },
+  '/.well-known/mcp': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+  },
 };
 
 export default defineConfig({

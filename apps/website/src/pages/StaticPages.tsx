@@ -4,7 +4,7 @@ import { CheckCircle2, MinusCircle, Phone, PlusCircle, Send } from 'lucide-react
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { contactEnquirySchema } from '@ijtema/shared';
 import { z } from 'zod';
 import { pickLocalized } from '../locales/i18n';
@@ -421,6 +421,54 @@ export function ContactPage() {
               <span>{mutation.isPending ? 'Sending...' : 'Send Enquiry'}</span>
             </button>
           </form>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function NotFoundPage() {
+  usePageSeo({
+    title: '404 Page Not Found | Ijtema India',
+    description: 'The requested page could not be found on Ijtema India.',
+    robots: 'noindex, nofollow',
+  });
+
+  return (
+    <div>
+      <PageHeader
+        maxWidth="max-w-[900px]"
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: '404 Not Found' }]}
+        title="404: Page Not Found"
+        description="The page you requested does not exist or may have moved."
+      />
+      <section className="bg-[#F8FAF9] py-12">
+        <div className="mx-auto max-w-[900px] px-4 sm:px-6">
+          <div className="rounded-2xl border border-[#CBD5E1]/90 bg-white p-6 sm:p-8">
+            <p className="text-base text-[#334155]">
+              Explore active Tablighi Jamaat Ijtema dates across India or return to the homepage.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link
+                to="/"
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-[#064E3B] px-5 text-sm font-semibold text-white hover:bg-[#047857]"
+              >
+                Go to Home
+              </Link>
+              <Link
+                to="/ijtema"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-[#064E3B] bg-white px-5 text-sm font-semibold text-[#064E3B] hover:bg-[#E8F5EC]"
+              >
+                Browse All Ijtema
+              </Link>
+              <Link
+                to="/contact"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#111827] hover:bg-[#F8FAF9]"
+              >
+                Contact Desk
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     </div>

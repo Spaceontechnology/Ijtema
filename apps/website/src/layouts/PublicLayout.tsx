@@ -24,6 +24,7 @@ import { LOCALE_META, SUPPORTED_LOCALES, type SupportedLocale } from '@ijtema/sh
 import { publicApi } from '../services/api';
 import { usePreferencesStore, type FontScale } from '../stores/usePreferencesStore';
 import { IjtemaLogo } from '../components/IjtemaLogo';
+import { registerWebMcpTools } from '../utils/webMcp';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -96,6 +97,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    registerWebMcpTools();
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -337,6 +342,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <form
               onSubmit={handleQuickSearch}
               className="mx-auto flex max-w-[1280px] flex-col gap-2 sm:flex-row"
+              {...({
+                toolname: 'quick_search_ijtema',
+                tooldescription: 'Search Tablighi Jamaat Ijtema listings by city, state, or gathering name.',
+              } as Record<string, string>)}
             >
               <label htmlFor="header-search-input" className="sr-only">
                 {t('filters.searchLabel')}
@@ -502,22 +511,25 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   'Centralized public information portal for upcoming, ongoing, and completed Ijtema gatherings across India.'}
               </p>
 
-              {(settings?.address || settings?.contactPhone || settings?.contactEmail) && (
-                <div className="space-y-1 text-sm text-[#E8F5EC]/80">
-                  {settings?.address && <p>{settings.address}</p>}
-                  {settings?.contactPhone && <p>P: {settings.contactPhone}</p>}
-                  {settings?.contactEmail && (
-                    <p>
-                      <a
-                        href={`mailto:${settings.contactEmail}`}
-                        className="hover:text-[#D8B979] hover:underline"
-                      >
-                        {settings.contactEmail}
-                      </a>
-                    </p>
-                  )}
-                </div>
-              )}
+              <div className="space-y-1 text-sm text-[#E8F5EC]/85">
+                <p>{settings?.address || 'Ijtema India Information Desk, New Delhi, India'}</p>
+                <p>
+                  <a
+                    href={`tel:${(settings?.contactPhone || '+917069182990').replace(/\s+/g, '')}`}
+                    className="hover:text-[#D8B979] hover:underline"
+                  >
+                    {settings?.contactPhone || '+91 70691 82990'}
+                  </a>
+                </p>
+                <p>
+                  <a
+                    href={`mailto:${settings?.contactEmail || 'info@ijtema.in'}`}
+                    className="hover:text-[#D8B979] hover:underline"
+                  >
+                    {settings?.contactEmail || 'info@ijtema.in'}
+                  </a>
+                </p>
+              </div>
 
               {/* Circular Icon Shortcuts + Language Switcher */}
               <div className="flex flex-wrap items-center gap-2.5 pt-2">
