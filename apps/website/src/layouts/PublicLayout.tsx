@@ -513,6 +513,12 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             >
               FAQs
             </Link>
+            <Link
+              to="/volunteer"
+              className="flex min-h-[52px] items-center rounded-2xl border border-[#064E3B]/30 bg-[#E8F5EC] px-3.5 text-sm font-semibold text-[#064E3B] transition-transform active:scale-[0.98] hover:bg-[#064E3B] hover:text-white sm:text-base"
+            >
+              Volunteer
+            </Link>
           </div>
         </nav>
       )}

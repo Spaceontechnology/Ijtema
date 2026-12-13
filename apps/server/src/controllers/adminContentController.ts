@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import {
   MENU_LOCATIONS,
@@ -12,6 +13,8 @@ import {
   testEmailSchema,
   userCreateSchema,
   userUpdateSchema,
+  volunteerApproveAccountSchema,
+  volunteerUpdateSchema,
   type MenuLocation,
 } from '@ijtema/shared';
 import { deleteStoredFile, storeUploadedFile } from '../config/cloudinary.js';
@@ -37,6 +40,7 @@ import {
   State,
   User,
   Venue,
+  VolunteerApplication,
   type IRole,
 } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
@@ -675,6 +679,144 @@ export async function adminUpdateEnquiry(req: Request, res: Response): Promise<v
   );
   if (!updated) throw new AppError(404, 'Enquiry not found', 'NOT_FOUND');
   res.json({ success: true, data: updated });
+}
+
+export async function adminListVolunteers(req: Request, res: Response): Promise<void> {
+  const filter: Record<string, unknown> = {};
+  const status = String(req.query.status ?? '').trim();
+  if (status && ['pending', 'approved', 'rejected'].includes(status)) {
+    filter.status = status;
+  }
+  const items = await VolunteerApplication.find(filter)
+    .populate('state', 'name slug')
+    .populate('district', 'name slug')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ success: true, data: items });
+}
+
+export async function adminUpdateVolunteer(req: Request, res: Response): Promise<void> {
+  const input = volunteerUpdateSchema.parse(req.body);
+  const updateData: Record<string, unknown> = {
+    reviewedBy: req.user!.id,
+    reviewedAt: new Date(),
+  };
+  if (input.status !== undefined) updateData.status = input.status;
+  if (input.adminNotes !== undefined) updateData.adminNotes = input.adminNotes;
+
+  const updated = await VolunteerApplication.findByIdAndUpdate(req.params.id, updateData, {
+    new: true,
+  })
+    .populate('state', 'name slug')
+    .populate('district', 'name slug');
+  if (!updated) throw new AppError(404, 'Volunteer application not found', 'NOT_FOUND');
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'volunteer.update',
+    entityType: 'VolunteerApplication',
+    entityId: String(updated._id),
+    summary: `Updated volunteer application (${updated.name}) status to ${updated.status}`,
+  });
+
+  res.json({ success: true, data: updated });
+}
+
+export async function adminApproveVolunteerAccount(req: Request, res: Response): Promise<void> {
+  const input = volunteerApproveAccountSchema.parse(req.body);
+  const appDoc = await VolunteerApplication.findById(req.params.id);
+  if (!appDoc) throw new AppError(404, 'Volunteer application not found', 'NOT_FOUND');
+
+  if (appDoc.createdUserId) {
+    throw new AppError(409, 'A portal account has already been created for this volunteer', 'ALREADY_PROVISIONED');
+  }
+
+  const existingUser = await User.findOne({ email: appDoc.email.toLowerCase() }).lean();
+  if (existingUser) {
+    throw new AppError(
+      409,
+      'An admin user with this email already exists. Manage their scope in Users.',
+      'USER_EXISTS',
+    );
+  }
+
+  const targetRoleSlug =
+    appDoc.scopeType === 'district' && appDoc.district ? 'district_admin' : 'state_admin';
+  const roleDoc = await Role.findOne({ slug: targetRoleSlug });
+  if (!roleDoc) {
+    throw new AppError(500, `Role ${targetRoleSlug} not found`, 'ROLE_NOT_FOUND');
+  }
+
+  const plainPassword =
+    input.password && input.password.trim().length >= 8
+      ? input.password.trim()
+      : `${crypto.randomBytes(6).toString('base64url')}A9!`;
+  const passwordHash = await bcrypt.hash(plainPassword, 12);
+
+  const createdUser = await User.create({
+    name: appDoc.name,
+    email: appDoc.email.toLowerCase(),
+    passwordHash,
+    role: roleDoc._id,
+    assignedStates: appDoc.state ? [appDoc.state] : [],
+    assignedDistricts: appDoc.district ? [appDoc.district] : [],
+    assignedEvents: [],
+    isActive: true,
+  });
+
+  appDoc.status = 'approved';
+  appDoc.createdUserId = createdUser._id as unknown as typeof appDoc.createdUserId;
+  appDoc.reviewedBy = req.user!.id as unknown as typeof appDoc.reviewedBy;
+  appDoc.reviewedAt = new Date();
+  if (input.adminNotes !== undefined) appDoc.adminNotes = input.adminNotes;
+  await appDoc.save();
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'volunteer.approve_account',
+    entityType: 'VolunteerApplication',
+    entityId: String(appDoc._id),
+    summary: `Approved volunteer ${appDoc.name} and created ${targetRoleSlug} login (${appDoc.stateName}${appDoc.districtName ? ` / ${appDoc.districtName}` : ''})`,
+  });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      application: appDoc,
+      user: {
+        _id: createdUser._id,
+        name: createdUser.name,
+        email: createdUser.email,
+        roleSlug: targetRoleSlug,
+      },
+      issuedPassword: input.password && input.password.trim().length >= 8 ? undefined : plainPassword,
+    },
+    message: 'Volunteer approved and scoped coordinator login created.',
+  });
+}
+
+export async function adminDeleteVolunteer(req: Request, res: Response): Promise<void> {
+  const deleted = await VolunteerApplication.findByIdAndDelete(req.params.id);
+  if (!deleted) throw new AppError(404, 'Volunteer application not found', 'NOT_FOUND');
+
+  await recordActivityLog({
+    req,
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'volunteer.delete',
+    entityType: 'VolunteerApplication',
+    entityId: String(deleted._id),
+    summary: `Removed volunteer application for ${deleted.name}`,
+  });
+
+  res.json({ success: true, data: { deleted: true } });
 }
 
 export async function adminListNotifications(_req: Request, res: Response): Promise<void> {

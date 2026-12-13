@@ -157,6 +157,21 @@ export const publicApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  submitVolunteer: (payload: {
+    name: string;
+    email: string;
+    phone: string;
+    scopeType: 'state' | 'district';
+    stateId: string;
+    districtId?: string;
+    city?: string;
+    experienceNote?: string;
+    voluntaryAcknowledged: boolean;
+  }) =>
+    fetchJson<{ _id: string; status: string }>('/volunteers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   trackVisit: (payload: { visitorId: string; path: string; isPageView: boolean }) =>
     fetchJson<{ tracked: boolean }>('/analytics/visit', {
       method: 'POST',

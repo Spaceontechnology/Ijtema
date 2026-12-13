@@ -6,6 +6,7 @@ import {
   APP_TIMEZONE,
   contactEnquirySchema,
   visitorVisitSchema,
+  volunteerApplySchema,
   type LifecycleStatus,
 } from '@ijtema/shared';
 import { env } from '../config/env.js';
@@ -26,6 +27,7 @@ import {
   Setting,
   State,
   VisitorSession,
+  VolunteerApplication,
 } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
 import { createAdminNotification } from '../utils/audit.js';
@@ -763,6 +765,79 @@ export async function submitContactEnquiry(req: Request, res: Response): Promise
   });
 }
 
+export async function submitVolunteerApplication(req: Request, res: Response): Promise<void> {
+  const input = volunteerApplySchema.parse(req.body);
+
+  const stateDoc = /^[0-9a-fA-F]{24}$/.test(input.stateId)
+    ? await State.findById(input.stateId).lean()
+    : await State.findOne({ slug: input.stateId.toLowerCase() }).lean();
+  if (!stateDoc) {
+    throw new AppError(400, 'Selected state does not exist', 'INVALID_STATE');
+  }
+
+  let districtDoc: { _id: unknown; name: string; state: unknown } | null = null;
+  if (input.districtId) {
+    districtDoc = /^[0-9a-fA-F]{24}$/.test(input.districtId)
+      ? await District.findById(input.districtId).lean()
+      : await District.findOne({ slug: input.districtId.toLowerCase() }).lean();
+    if (!districtDoc || String(districtDoc.state) !== String(stateDoc._id)) {
+      throw new AppError(400, 'Selected district does not belong to the chosen state', 'INVALID_DISTRICT');
+    }
+  }
+
+  const normalizedEmail = input.email.toLowerCase();
+  const existingPending = await VolunteerApplication.findOne({
+    email: normalizedEmail,
+    status: 'pending',
+  }).lean();
+  if (existingPending) {
+    throw new AppError(
+      409,
+      'A volunteer application with this email is already pending review.',
+      'VOLUNTEER_ALREADY_PENDING',
+    );
+  }
+
+  const areaLabel = [districtDoc?.name, input.city, stateDoc.name].filter(Boolean).join(', ');
+  const appDoc = await VolunteerApplication.create({
+    name: input.name,
+    email: normalizedEmail,
+    phone: input.phone,
+    scopeType: input.scopeType,
+    state: stateDoc._id,
+    stateName: stateDoc.name,
+    district: districtDoc ? districtDoc._id : null,
+    districtName: districtDoc?.name || undefined,
+    city: input.city || undefined,
+    experienceNote: input.experienceNote || undefined,
+    voluntaryAcknowledged: input.voluntaryAcknowledged,
+    status: 'pending',
+  });
+
+  await createAdminNotification({
+    title: 'New Volunteer Application',
+    message: `${input.name} offered voluntary khidmat for ${areaLabel} (${input.scopeType}-wise).`,
+    type: 'enquiry',
+    link: '/volunteers',
+  });
+
+  const settings = await Setting.findOne({ key: 'global' }).lean();
+  if (settings?.contactEmail) {
+    await sendMail({
+      to: settings.contactEmail,
+      subject: `[Ijtema India Volunteer] ${input.name} (${areaLabel})`,
+      text: `New voluntary khidmat application received.\n\nName: ${input.name}\nEmail: ${normalizedEmail}\nPhone/WhatsApp: ${input.phone}\nScope: ${input.scopeType}-wise\nState: ${stateDoc.name}\nDistrict: ${districtDoc?.name || 'Not selected'}\nCity/Town: ${input.city || 'N/A'}\n\nNotes:\n${input.experienceNote || 'N/A'}\n`,
+    });
+  }
+
+  res.status(201).json({
+    success: true,
+    data: { _id: appDoc._id, status: appDoc.status },
+    message:
+      'JazakAllahu Khayran! Your voluntary application has been submitted for review by our team.',
+  });
+}
+
 function detectDeviceType(userAgent: string): 'mobile' | 'tablet' | 'desktop' {
   const ua = userAgent.toLowerCase();
   if (/ipad|tablet|playbook|silk|(android(?!.*mobile))/i.test(ua)) return 'tablet';
@@ -845,6 +920,7 @@ export async function getSitemapXml(_req: Request, res: Response): Promise<void>
     { path: '/gallery', changefreq: 'weekly', priority: '0.7' },
     { path: '/guidelines', changefreq: 'monthly', priority: '0.7' },
     { path: '/faqs', changefreq: 'weekly', priority: '0.75' },
+    { path: '/volunteer', changefreq: 'monthly', priority: '0.75' },
     { path: '/contact', changefreq: 'monthly', priority: '0.6' },
   ];
 
@@ -961,6 +1037,7 @@ export async function getLlmsTxt(_req: Request, res: Response): Promise<void> {
     `- [Browse by District](${baseUrl}/districts): District-wise Tablighi Jamaat Ijtema schedule index`,
     `- [Attendee Guides & Blog](${baseUrl}/blog): Preparation, packing, accessibility, and etiquette guides`,
     `- [Frequently Asked Questions](${baseUrl}/faqs): Timings, accommodation, wudu, food, and shuttle guidance`,
+    `- [Volunteer / Khidmat Program](${baseUrl}/volunteer): Apply as an unpaid state or district volunteer coordinator to submit verified Ijtema details`,
     `- [Contact & Submit Update](${baseUrl}/contact): Reach the information desk or submit an Ijtema update`,
     '',
   ];

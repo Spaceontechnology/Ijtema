@@ -553,6 +553,16 @@ export async function syncDefaultMenuAndBlogs(): Promise<void> {
     }
   }
 
+  const footerQuickMenu = await Menu.findOne({ location: 'footer_quick' });
+  if (
+    footerQuickMenu &&
+    !footerQuickMenu.isCustomized &&
+    !footerQuickMenu.items.some((i) => i.href === '/volunteer')
+  ) {
+    footerQuickMenu.items = DEFAULT_FOOTER_QUICK_ITEMS;
+    await footerQuickMenu.save();
+  }
+
   const blogCount = await BlogPost.countDocuments();
   if (blogCount <= 3) {
     for (const { daysAgo, ...post } of BLOG_SEEDS) {

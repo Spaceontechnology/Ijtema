@@ -20,6 +20,7 @@ export * from './Menu.js';
 export * from './HomepageSection.js';
 export * from './Setting.js';
 export * from './ContactEnquiry.js';
+export * from './VolunteerApplication.js';
 export * from './Notification.js';
 export * from './ActivityLog.js';
 export * from './VisitorSession.js';

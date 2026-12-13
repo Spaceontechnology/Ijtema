@@ -32,6 +32,7 @@ import {
   SettingsAdminPage,
   UsersAdminPage,
 } from './pages/SystemPages';
+import { VolunteersAdminPage } from './pages/VolunteersAdminPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 20_000 } },
@@ -133,6 +134,7 @@ function ProtectedRoutes() {
         <Route path="/faqs" element={<FaqsAdminPage />} />
 
         <Route path="/enquiries" element={<EnquiriesAdminPage />} />
+        <Route path="/volunteers" element={<VolunteersAdminPage />} />
         <Route path="/users" element={<UsersAdminPage />} />
         <Route path="/roles" element={<RolesAdminPage />} />
         <Route path="/activity-logs" element={<ActivityLogsPage />} />

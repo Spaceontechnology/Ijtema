@@ -633,6 +633,12 @@ export function HomePage() {
                       >
                         {t('sections.askQuestion')}
                       </Link>
+                      <Link
+                        to="/volunteer"
+                        className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl border border-[#D8B979]/60 bg-[#052E23] px-4 text-sm font-semibold text-[#D8B979] hover:border-[#D8B979] hover:bg-[#D8B979] hover:text-[#052E23]"
+                      >
+                        Become a Volunteer
+                      </Link>
                     </div>
                   </div>
                 </div>

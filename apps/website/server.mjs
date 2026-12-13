@@ -503,6 +503,20 @@ async function resolveRoutePayload(reqPath) {
     description = pgRes.data?.summary || description;
     graph.push({ '@type': 'WebPage', name: title, url: canonical, description });
     markdown = `# ${pgRes.data?.title || title}\n\n> ${description}\n\n${pgRes.data?.content || ''}`;
+  } else if (normalizedPath === '/volunteer') {
+    title = 'Join as a State or District Volunteer (Khidmat) | Ijtema India';
+    description =
+      'Volunteer state-wise or district-wise to collect and keep verified Tablighi Jamaat Ijtema dates, timings, and venue details accurate for the community for Sawab, without salary.';
+    graph.push({ '@type': 'WebPage', name: title, url: canonical, description });
+    markdown = [
+      `# ${title}`,
+      '',
+      `> ${description}`,
+      '',
+      '- Scope: State-wise or District-wise coordination',
+      '- Compensation: Voluntary khidmat for Sawab only (no salary)',
+      `- Register online: [Volunteer Form](${PUBLIC_SITE_URL}/volunteer)`,
+    ].join('\n');
   } else if (normalizedPath === '/contact') {
     title = 'Contact Ijtema India Desk & Submit Gathering Update | Ijtema India';
     description =

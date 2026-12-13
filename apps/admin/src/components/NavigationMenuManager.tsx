@@ -69,6 +69,7 @@ const ROUTE_PRESETS: Array<{ label: string; href: string }> = [
   { label: 'Gallery', href: '/gallery' },
   { label: 'Guidelines', href: '/guidelines' },
   { label: 'FAQs', href: '/faqs' },
+  { label: 'Become a Volunteer', href: '/volunteer' },
   { label: 'Contact', href: '/contact' },
   { label: 'About Us', href: '/pages/about-us' },
   { label: 'Privacy Policy', href: '/pages/privacy-policy' },

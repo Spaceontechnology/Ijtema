@@ -18,6 +18,7 @@ import { AnnouncementsPage } from './pages/AnnouncementsPage';
 import { BlogDetailPage, BlogListPage } from './pages/BlogPage';
 import { GalleryPage } from './pages/GalleryPage';
 import { CmsPageView, ContactPage, FaqsPage, NotFoundPage } from './pages/StaticPages';
+import { VolunteerPage } from './pages/VolunteerPage';
 
 export function AppRoutes() {
   return (
@@ -39,6 +40,7 @@ export function AppRoutes() {
         <Route path="/guidelines" element={<CmsPageView forcedSlug="guidelines" />} />
         <Route path="/about" element={<CmsPageView forcedSlug="about-us" />} />
         <Route path="/faqs" element={<FaqsPage />} />
+        <Route path="/volunteer" element={<VolunteerPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/pages/:slug" element={<CmsPageView />} />
         <Route path="*" element={<NotFoundPage />} />

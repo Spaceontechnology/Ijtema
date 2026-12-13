@@ -245,9 +245,14 @@ export function ContactPage() {
                 Technical management and portal support by SpaceOn Technology.
               </p>
             </div>
-            <span className="self-start rounded-lg bg-[#E8F5EC] px-3 py-1 text-xs font-bold text-[#064E3B] sm:self-center">
-              Developer Contact
-            </span>
+            <div className="sm:self-center">
+              <Link
+                to="/volunteer"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-[#064E3B] bg-[#E8F5EC] px-4 text-xs font-bold text-[#064E3B] hover:bg-[#064E3B] hover:text-white"
+              >
+                Volunteer State / District-Wise
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

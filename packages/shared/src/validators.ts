@@ -382,3 +382,34 @@ export const menuUpdateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   items: z.array(menuItemSchema).max(30),
 });
+
+export const volunteerApplySchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name').max(120),
+  email: z.string().trim().email('Enter a valid email address'),
+  phone: z.string().trim().min(8, 'Enter a valid mobile or WhatsApp number').max(30),
+  scopeType: z.enum(['state', 'district']).default('district'),
+  stateId: z.string().trim().min(1, 'Please select a state'),
+  districtId: z.string().trim().optional().or(z.literal('')),
+  city: z.string().trim().max(120).optional().or(z.literal('')),
+  experienceNote: z.string().trim().max(2000).optional().or(z.literal('')),
+  voluntaryAcknowledged: z
+    .boolean()
+    .refine(
+      (val) => val === true,
+      'Please confirm this is voluntary community service with no salary.',
+    ),
+});
+
+export const volunteerUpdateSchema = z.object({
+  status: z.enum(['pending', 'approved', 'rejected']).optional(),
+  adminNotes: z.string().trim().max(2000).optional().or(z.literal('')),
+});
+
+export const volunteerApproveAccountSchema = z.object({
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .optional()
+    .or(z.literal('')),
+  adminNotes: z.string().trim().max(2000).optional().or(z.literal('')),
+});

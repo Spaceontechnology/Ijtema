@@ -103,9 +103,13 @@ adminRouter.post('/blogs', requirePermission('cms:manage'), asyncHandler(content
 adminRouter.patch('/blogs/:id', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminUpdateBlog));
 adminRouter.delete('/blogs/:id', requirePermission('cms:manage'), asyncHandler(contentCtrl.adminDeleteBlog));
 
-// Enquiries & Notifications
+// Enquiries, Volunteers & Notifications
 adminRouter.get('/enquiries', requirePermission('enquiries:manage'), asyncHandler(contentCtrl.adminListEnquiries));
 adminRouter.patch('/enquiries/:id', requirePermission('enquiries:manage'), asyncHandler(contentCtrl.adminUpdateEnquiry));
+adminRouter.get('/volunteers', requireAnyPermission('users:manage', 'enquiries:manage'), asyncHandler(contentCtrl.adminListVolunteers));
+adminRouter.patch('/volunteers/:id', requireAnyPermission('users:manage', 'enquiries:manage'), asyncHandler(contentCtrl.adminUpdateVolunteer));
+adminRouter.post('/volunteers/:id/approve', requirePermission('users:manage'), asyncHandler(contentCtrl.adminApproveVolunteerAccount));
+adminRouter.delete('/volunteers/:id', requireAnyPermission('users:manage', 'enquiries:manage'), asyncHandler(contentCtrl.adminDeleteVolunteer));
 adminRouter.get('/notifications', requirePermission('dashboard:view'), asyncHandler(contentCtrl.adminListNotifications));
 adminRouter.post('/notifications/read-all', requirePermission('dashboard:view'), asyncHandler(contentCtrl.adminMarkNotificationsRead));
 

@@ -11,6 +11,7 @@ import {
   FileText,
   FolderOpen,
   Globe,
+  HeartHandshake,
   HelpCircle,
   LayoutDashboard,
   LayoutTemplate,
@@ -41,6 +42,7 @@ interface NavGroup {
     label: string;
     Icon: typeof LayoutDashboard;
     permission?: string;
+    anyPermissions?: string[];
     exact?: boolean;
   }>;
 }
@@ -91,6 +93,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Communication & Access',
     items: [
       { to: '/enquiries', label: 'Contact Enquiries', Icon: MessageSquare, permission: 'enquiries:manage' },
+      { to: '/volunteers', label: 'Volunteers', Icon: HeartHandshake, anyPermissions: ['users:manage', 'enquiries:manage'] },
       { to: '/users', label: 'Users', Icon: Users, permission: 'users:manage' },
       { to: '/roles', label: 'Roles and Permissions', Icon: ShieldCheck, permission: 'roles:manage' },
       { to: '/activity-logs', label: 'Activity Logs', Icon: Activity, permission: 'logs:view' },
@@ -151,9 +154,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [notifOpen, mobileOpen]);
 
-  const canSee = (perm?: string) => {
-    if (!perm || !user) return true;
+  const canSee = (perm?: string, anyPerms?: string[]) => {
+    if (!user) return true;
     if (user.role.slug === 'super_admin') return true;
+    if (anyPerms && anyPerms.length > 0) {
+      return anyPerms.some((p) => user.role.permissions.includes(p));
+    }
+    if (!perm) return true;
     return user.role.permissions.includes(perm);
   };
 
@@ -233,7 +240,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
       <nav aria-label="Admin sidebar" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {NAV_GROUPS.map((group) => {
-          const visibleItems = group.items.filter((i) => canSee(i.permission));
+          const visibleItems = group.items.filter((i) =>
+            canSee(i.permission, i.anyPermissions),
+          );
           if (visibleItems.length === 0) return null;
 
           return (

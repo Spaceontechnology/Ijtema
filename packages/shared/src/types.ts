@@ -341,6 +341,27 @@ export interface MenuDTO {
   isCustomized?: boolean;
 }
 
+export interface VolunteerApplicationDTO {
+  _id: string;
+  name: string;
+  email: string;
+  phone: string;
+  scopeType: 'state' | 'district';
+  state?: StateDTO | string | null;
+  stateName: string;
+  district?: DistrictDTO | string | null;
+  districtName?: string;
+  city?: string;
+  experienceNote?: string;
+  voluntaryAcknowledged: boolean;
+  status: 'pending' | 'approved' | 'rejected';
+  adminNotes?: string;
+  createdUserId?: string | null;
+  reviewedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface ActiveAdminSummaryDTO {
   _id: string;
   name: string;

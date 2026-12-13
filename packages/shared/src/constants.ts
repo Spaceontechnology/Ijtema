@@ -169,9 +169,10 @@ export const DEFAULT_FOOTER_QUICK_ITEMS = [
   { label: 'Ijtema Calendar', href: '/calendar', order: 2, isVisible: true, isExternal: false },
   { label: 'Browse States', href: '/states', order: 3, isVisible: true, isExternal: false },
   { label: 'Guides & Blog', href: '/blog', order: 4, isVisible: true, isExternal: false },
-  { label: 'Guidelines', href: '/guidelines', order: 5, isVisible: true, isExternal: false },
-  { label: 'FAQs', href: '/faqs', order: 6, isVisible: true, isExternal: false },
-  { label: 'Contact & Help', href: '/contact', order: 7, isVisible: true, isExternal: false },
+  { label: 'Become a Volunteer', href: '/volunteer', order: 5, isVisible: true, isExternal: false },
+  { label: 'Guidelines', href: '/guidelines', order: 6, isVisible: true, isExternal: false },
+  { label: 'FAQs', href: '/faqs', order: 7, isVisible: true, isExternal: false },
+  { label: 'Contact & Help', href: '/contact', order: 8, isVisible: true, isExternal: false },
 ];
 
 export const DEFAULT_FOOTER_LEGAL_ITEMS = [

@@ -635,4 +635,75 @@ describe('Ijtema India REST API', () => {
       expect(ev.computedStatus.totalDays).toBe(3);
     }
   });
+
+  it('accepts volunteer applications and lets admin approve scoped district coordinator login', async () => {
+    const [gujarat, banaskantha] = await Promise.all([
+      State.findOne({ slug: 'gujarat' }),
+      District.findOne({ slug: 'banaskantha' }),
+    ]);
+    expect(gujarat).toBeTruthy();
+    expect(banaskantha).toBeTruthy();
+
+    // Reject if voluntary unpaid acknowledgement is missing
+    const unconfirmedRes = await request(app).post('/api/v1/volunteers').send({
+      name: 'Imran Volunteer',
+      email: 'volunteer.banaskantha@example.org',
+      phone: '+91 98765 43210',
+      scopeType: 'district',
+      stateId: String(gujarat!._id),
+      districtId: String(banaskantha!._id),
+      city: 'Palanpur',
+      voluntaryAcknowledged: false,
+    });
+    expect(unconfirmedRes.status).toBe(422);
+
+    // Valid volunteer application
+    const applyRes = await request(app).post('/api/v1/volunteers').send({
+      name: 'Yusuf Coordinator',
+      email: 'yusuf.banaskantha@example.org',
+      phone: '+91 98765 43210',
+      scopeType: 'district',
+      stateId: String(gujarat!._id),
+      districtId: String(banaskantha!._id),
+      city: 'Palanpur',
+      experienceNote: 'Can verify Banaskantha district schedule and ground venue.',
+      voluntaryAcknowledged: true,
+    });
+    expect(applyRes.status).toBe(201);
+    const applicationId = applyRes.body.data._id as string;
+    expect(applyRes.body.data.status).toBe('pending');
+
+    // Admin lists volunteers & approves with scoped district_admin account
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(loginRes.status).toBe(200);
+    const adminToken = loginRes.body.data.accessToken as string;
+
+    const adminListRes = await request(app)
+      .get('/api/v1/admin/volunteers')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminListRes.status).toBe(200);
+    expect(
+      adminListRes.body.data.some((v: { _id: string }) => v._id === applicationId),
+    ).toBe(true);
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/volunteers/${applicationId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ adminNotes: 'Verified over phone' });
+    expect(approveRes.status).toBe(201);
+    expect(approveRes.body.data.user.roleSlug).toBe('district_admin');
+    const issuedPassword = approveRes.body.data.issuedPassword as string;
+    expect(issuedPassword).toBeTruthy();
+
+    // Approved volunteer can sign in as scoped district_admin
+    const volLoginRes = await request(app).post('/api/v1/auth/login').send({
+      email: 'yusuf.banaskantha@example.org',
+      password: issuedPassword,
+    });
+    expect(volLoginRes.status).toBe(200);
+    expect(volLoginRes.body.data.user.role.slug).toBe('district_admin');
+  });
 });
