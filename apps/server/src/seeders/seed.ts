@@ -21,6 +21,10 @@ import {
   City,
   District,
   EventCategory,
+  EventContact,
+  EventDocument,
+  EventFacility,
+  EventSchedule,
   FAQ,
   HomepageSection,
   IjtemaEvent,
@@ -305,8 +309,17 @@ const GUJARAT_DEC_2026_SCHEDULE: GujaratDec2026ScheduleItem[] = [
   },
 ];
 
+const DUMMY_EVENT_SLUGS = [
+  'gujarat-state-ijtema-2026',
+  'rajkot-district-ijtema-2026',
+  'surat-district-ijtema-2026',
+  'maharashtra-state-ijtema-2026',
+  'rajasthan-state-ijtema-2026',
+  'lucknow-zonal-ijtema-2026',
+];
+
 export async function syncGujaratDecember2026Schedule(force = false): Promise<void> {
-  const SYNC_KEY = 'gujarat-dec-2026-v2';
+  const SYNC_KEY = 'gujarat-dec-2026-v3';
   if (!force) {
     const existingSetting = await Setting.findOne({ key: 'global' })
       .select('+syncedScheduleKeys')
@@ -314,6 +327,26 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
     if (existingSetting?.syncedScheduleKeys?.includes(SYNC_KEY)) {
       return;
     }
+  }
+
+  // Remove any leftover sample/dummy Ijtema records so only the requested Gujarat schedule remains
+  const dummyEvents = await IjtemaEvent.find({
+    $or: [{ isSampleData: true }, { slug: { $in: DUMMY_EVENT_SLUGS } }],
+  })
+    .select('_id')
+    .lean();
+  const dummyIds = dummyEvents.map((e) => e._id);
+  if (dummyIds.length > 0) {
+    await Promise.all([
+      EventSchedule.deleteMany({ event: { $in: dummyIds } }),
+      EventFacility.deleteMany({ event: { $in: dummyIds } }),
+      EventContact.deleteMany({ event: { $in: dummyIds } }),
+      EventDocument.deleteMany({ event: { $in: dummyIds } }),
+      Announcement.deleteMany({ $or: [{ isSampleData: true }, { event: { $in: dummyIds } }] }),
+      IjtemaEvent.deleteMany({ _id: { $in: dummyIds } }),
+    ]);
+  } else {
+    await Announcement.deleteMany({ isSampleData: true });
   }
 
   const [gujaratState, districtCategory, adminUser] = await Promise.all([
@@ -661,7 +694,7 @@ export async function ensureSeeded(force = false): Promise<void> {
   }
 
   // 5. Venues
-  const ahmedabadVenue = await Venue.findOneAndUpdate(
+  await Venue.findOneAndUpdate(
     { slug: 'sanand-road-ijtema-ground-sample' },
     {
       name: 'Sanand Road Open Grounds (Sample Venue)',
@@ -749,382 +782,7 @@ export async function ensureSeeded(force = false): Promise<void> {
     );
   }
 
-  // 8. Demonstration Ijtema Events with relative IST timestamps
-  const nowIst = dayjs().tz(APP_TIMEZONE);
-  const currentHour = nowIst.hour();
-  const slotStart = `${String(Math.max(0, currentHour - 1)).padStart(2, '0')}:00`;
-  const slotEnd = `${String(Math.min(23, currentHour + 2)).padStart(2, '0')}:00`;
-
-  const day1Date = nowIst.subtract(1, 'day').format('YYYY-MM-DD');
-  const day2Date = nowIst.format('YYYY-MM-DD');
-  const day3Date = nowIst.add(1, 'day').format('YYYY-MM-DD');
-
-  const rajkotStart = nowIst.add(9, 'day').hour(8).minute(0).second(0).millisecond(0);
-  const rajkotEnd = nowIst.add(11, 'day').hour(20).minute(0).second(0).millisecond(0);
-
-  const suratStart = nowIst.add(3, 'day').hour(8).minute(30).second(0).millisecond(0);
-  const suratEnd = nowIst.add(5, 'day').hour(19).minute(30).second(0).millisecond(0);
-
-  const mahaStart = nowIst.add(18, 'day').hour(7).minute(30).second(0).millisecond(0);
-  const mahaEnd = nowIst.add(21, 'day').hour(20).minute(0).second(0).millisecond(0); // 4-day event
-
-  const rajStart = nowIst.subtract(7, 'day').hour(8).minute(0).second(0).millisecond(0);
-  const rajEnd = nowIst.subtract(5, 'day').hour(20).minute(0).second(0).millisecond(0);
-
-  const lucknowStart = nowIst.add(25, 'day').hour(8).minute(0).second(0).millisecond(0);
-  const lucknowEnd = nowIst.add(27, 'day').hour(20).minute(0).second(0).millisecond(0);
-
-  const demoEvents = [
-    {
-      title: 'Gujarat State Ijtema',
-      slug: 'gujarat-state-ijtema-2026',
-      summary:
-        'Sample 3-day state-level gathering near Ahmedabad with dedicated wudu, medical, and transport guidance.',
-      description:
-        'Demonstration listing for the Gujarat State Ijtema near Ahmedabad. This sample record illustrates how live ongoing status, day-wise programmes, venue directions, and public facilities appear on Ijtema India.',
-      category: categoryMap.get('state-ijtema'),
-      state: stateMap.get('gujarat'),
-      district: districtMap.get('ahmedabad'),
-      city: cityMap.get('ahmedabad-city'),
-      venue: ahmedabadVenue._id,
-      venueName: 'Sanand Road Open Grounds (Sample)',
-      venueAddress: 'Near Sarkhej-Sanand Highway, Ahmedabad, Gujarat 382210',
-      latitude: 22.9896,
-      longitude: 72.4639,
-      googleMapsUrl: 'https://maps.google.com/?q=22.9896,72.4639',
-      nearbyRailwayStation: 'Ahmedabad Junction (Kalupur), 16 km',
-      nearbyBusStation: 'Sarkhej Bus Stand, 4 km',
-      transportInstructions:
-        'Special shuttle autos operate between Sarkhej Crossroads and Gate 1 every 15 minutes during gathering hours.',
-      entryExitInfo:
-        'Gate 1 reserved for pedestrians and elderly visitors. Gate 3 for buses and four-wheelers.',
-      parkingInfo: 'Free organized parking in Sector A and Sector B near Gate 3.',
-      startDateTime: nowIst.subtract(1, 'day').hour(8).minute(0).second(0).toDate(),
-      endDateTime: nowIst.add(1, 'day').hour(20).minute(0).second(0).toDate(),
-      organizerName: 'Gujarat State Organizing Desk (Sample)',
-      importantInstructions:
-        'This is demonstration sample data. Carry personal prayer mats, drinking water bottles, and essential medicines.',
-      finalDua: {
-        available: true,
-        date: day3Date,
-        time: '11:30 AM IST',
-        instructions: 'Sample timing: Arrive in the main pandal at least 45 minutes prior.',
-      },
-      schedules: [
-        {
-          dayNumber: 1,
-          date: day1Date,
-          startTime: '08:00',
-          endTime: '10:30',
-          title: 'Arrival and Tent Allocation (Sample)',
-          category: 'arrival',
-          description: 'Registration desk and sector guidance for visiting jamaats.',
-        },
-        {
-          dayNumber: 2,
-          date: day2Date,
-          startTime: slotStart,
-          endTime: slotEnd,
-          title: 'Main Gathering Session (Sample)',
-          category: 'bayan',
-          description: 'Demonstrates live active session highlighting during an ongoing Ijtema.',
-          instructions: 'Please maintain silence inside the main enclosure.',
-        },
-        {
-          dayNumber: 3,
-          date: day3Date,
-          startTime: '11:30',
-          endTime: '12:30',
-          title: 'Concluding Dua (Sample)',
-          category: 'dua',
-          description: 'Final collective supplication followed by orderly departure.',
-          isFinalDua: true,
-        },
-      ],
-      facilities: [
-        { key: 'accommodation', label: 'Accommodation Tents', available: true, details: 'Sector-wise covered pandals for visiting groups.' },
-        { key: 'drinking_water', label: 'Drinking Water', available: true, details: 'Filtered water points across all sectors.' },
-        { key: 'wudu', label: 'Wudu Facilities', available: true, details: 'Dedicated wudu blocks near every sector.' },
-        { key: 'toilets', label: 'Toilets & Sanitation', available: true, details: 'Cleaned hourly by volunteer teams.' },
-        { key: 'medical', label: 'Medical Aid Camp', available: true, details: '24-hour first aid and ambulance near Gate 1.' },
-        { key: 'parking', label: 'Vehicle Parking', available: true, details: 'Separate bus, car, and two-wheeler zones.' },
-        { key: 'accessibility', label: 'Senior Citizen Assistance', available: true, details: 'Wheelchair assistance available at Gate 1.' },
-        { key: 'lost_and_found', label: 'Lost & Found Desk', available: true, details: 'Located beside the central help desk.' },
-      ],
-      guidelines: [
-        'Keep walkways clear for elderly visitors and medical volunteers.',
-        'Park vehicles strictly inside designated Sector A/B zones.',
-        'Follow volunteer directions during peak arrival and departure hours.',
-      ],
-      contacts: [
-        {
-          name: 'Central Help Desk (Sample)',
-          roleCategory: 'General Enquiry',
-          phone: '+91 98000 00001',
-          notes: 'Demonstration placeholder number',
-          isPublic: true,
-        },
-      ],
-      documents: [
-        {
-          title: 'Sample Venue Layout Notice (Demo)',
-          docType: 'venue_map',
-          url: '/guidelines',
-          mimeType: 'text/html',
-        },
-      ],
-      publicationStatus: 'published',
-      overrideStatus: 'none',
-      isFeatured: true,
-      isVerified: false,
-      isSampleData: true,
-      displayPriority: 100,
-      translations: {
-        en: {
-          title: 'Gujarat State Ijtema',
-          summary:
-            'Sample 3-day state-level gathering near Ahmedabad with dedicated wudu, medical, and transport guidance.',
-        },
-        hi: {
-          title: 'गुजरात राज्य इज्तिमा',
-          summary: 'अहमदाबाद के पास 3 दिवसीय राज्य स्तरीय इज्तिमा (नमूना जानकारी)।',
-        },
-        gu: {
-          title: 'ગુજરાત રાજ્ય ઇજ્તેમા',
-          summary: 'અમદાવાદ નજીક ૩ દિવસીય રાજ્ય કક્ષાનો ઇજ્તેમા (નમૂના માહિતી).',
-        },
-        ur: {
-          title: 'گجرات ریاستی اجتماع',
-          summary: 'احمد آباد کے قریب 3 روزہ ریاستی اجتماع (نمونہ معلومات)۔',
-        },
-      },
-      createdBy: superAdmin._id,
-    },
-    {
-      title: 'Rajkot District Ijtema',
-      slug: 'rajkot-district-ijtema-2026',
-      summary: 'Sample 3-day district Ijtema gathering at Morbi Road Grounds, Rajkot.',
-      description:
-        'Demonstration listing for Rajkot District Ijtema showing upcoming countdown, IST timings, and district discovery.',
-      category: categoryMap.get('district-ijtema'),
-      state: stateMap.get('gujarat'),
-      district: districtMap.get('rajkot'),
-      city: cityMap.get('rajkot-city'),
-      venueName: 'Morbi Road Open Ground (Sample)',
-      venueAddress: 'Morbi Bypass Road, Rajkot, Gujarat 360003',
-      latitude: 22.3452,
-      longitude: 70.8225,
-      googleMapsUrl: 'https://maps.google.com/?q=22.3452,70.8225',
-      nearbyRailwayStation: 'Rajkot Junction, 8 km',
-      nearbyBusStation: 'Rajkot Central Bus Station, 7 km',
-      startDateTime: rajkotStart.toDate(),
-      endDateTime: rajkotEnd.toDate(),
-      organizerName: 'Rajkot District Committee (Sample)',
-      facilities: [
-        { key: 'drinking_water', label: 'Drinking Water', available: true, details: 'Water tankers near main pandal.' },
-        { key: 'wudu', label: 'Wudu Facilities', available: true, details: 'Temporary wudu taps arranged.' },
-        { key: 'parking', label: 'Parking', available: true, details: 'East gate open parking.' },
-      ],
-      guidelines: ['Arrive before Maghrib on Day 1 for smooth tent allocation.'],
-      contacts: [
-        {
-          name: 'Rajkot Information Desk (Sample)',
-          roleCategory: 'Transport & Venue',
-          phone: '+91 98000 00002',
-          isPublic: true,
-        },
-      ],
-      publicationStatus: 'published',
-      overrideStatus: 'none',
-      isFeatured: true,
-      isVerified: false,
-      isSampleData: true,
-      displayPriority: 90,
-      translations: {
-        en: { title: 'Rajkot District Ijtema' },
-        hi: { title: 'राजकोट जिला इज्तिमा' },
-        gu: { title: 'રાજકોટ જિલ્લા ઇજ્તેમા' },
-        ur: { title: 'راجکوٹ ضلعی اجتماع' },
-      },
-      createdBy: superAdmin._id,
-    },
-    {
-      title: 'Surat District Ijtema',
-      slug: 'surat-district-ijtema-2026',
-      summary: 'Sample 3-day district gathering in Surat with rail and bus route guidance.',
-      description:
-        'Demonstration listing for Surat District Ijtema. Displays accurate IST timings and nearby transit hubs.',
-      category: categoryMap.get('district-ijtema'),
-      state: stateMap.get('gujarat'),
-      district: districtMap.get('surat'),
-      city: cityMap.get('surat-city'),
-      venueName: 'Kamrej Ring Road Ground (Sample)',
-      venueAddress: 'NH-48 Kamrej Sector, Surat, Gujarat 394185',
-      latitude: 21.2695,
-      longitude: 72.9598,
-      googleMapsUrl: 'https://maps.google.com/?q=21.2695,72.9598',
-      nearbyRailwayStation: 'Surat Railway Station, 15 km',
-      nearbyBusStation: 'Kamrej Bus Stand, 3 km',
-      startDateTime: suratStart.toDate(),
-      endDateTime: suratEnd.toDate(),
-      organizerName: 'Surat District Desk (Sample)',
-      facilities: [
-        { key: 'food', label: 'Food Arrangements', available: true, details: 'Hygienic community kitchen stalls.' },
-        { key: 'wudu', label: 'Wudu Facilities', available: true, details: 'Covered wudu area.' },
-        { key: 'medical', label: 'Medical Camp', available: true, details: 'Basic clinic and emergency transport.' },
-      ],
-      publicationStatus: 'published',
-      overrideStatus: 'none',
-      isFeatured: false,
-      isVerified: false,
-      isSampleData: true,
-      displayPriority: 80,
-      createdBy: superAdmin._id,
-    },
-    {
-      title: 'Maharashtra State Ijtema',
-      slug: 'maharashtra-state-ijtema-2026',
-      summary: 'Sample 4-day state gathering near Chhatrapati Sambhajinagar demonstrating multi-day support.',
-      description:
-        'Demonstration listing for the Maharashtra State Ijtema (4 days duration, proving dynamic duration calculation rather than a fixed 3-day assumption).',
-      category: categoryMap.get('state-ijtema'),
-      state: stateMap.get('maharashtra'),
-      district: districtMap.get('chhatrapati-sambhajinagar'),
-      city: cityMap.get('aurangabad'),
-      venueName: 'Paithan Road Gathering Ground (Sample)',
-      venueAddress: 'Paithan Highway Sector, Chhatrapati Sambhajinagar, Maharashtra 431005',
-      latitude: 19.7989,
-      longitude: 75.3249,
-      googleMapsUrl: 'https://maps.google.com/?q=19.7989,75.3249',
-      nearbyRailwayStation: 'Aurangabad Railway Station, 11 km',
-      nearbyBusStation: 'Central Bus Stand (CBS), 12 km',
-      startDateTime: mahaStart.toDate(),
-      endDateTime: mahaEnd.toDate(),
-      organizerName: 'Maharashtra State Desk (Sample)',
-      facilities: [
-        { key: 'accommodation', label: 'Accommodation', available: true, details: 'Zone-wise tents for state delegations.' },
-        { key: 'transportation', label: 'Shuttle Transport', available: true, details: 'Coordinated pickup from station.' },
-        { key: 'toilets', label: 'Sanitation', available: true, details: 'Dedicated sanitation blocks.' },
-      ],
-      publicationStatus: 'published',
-      overrideStatus: 'none',
-      isFeatured: true,
-      isVerified: false,
-      isSampleData: true,
-      displayPriority: 85,
-      translations: {
-        en: { title: 'Maharashtra State Ijtema' },
-        hi: { title: 'महाराष्ट्र राज्य इज्तिमा' },
-        gu: { title: 'મહારાષ્ટ્ર રાજ્ય ઇજ્તેમા' },
-        ur: { title: 'مہاراشٹر ریاستی اجتماع' },
-      },
-      createdBy: superAdmin._id,
-    },
-    {
-      title: 'Rajasthan State Ijtema',
-      slug: 'rajasthan-state-ijtema-2026',
-      summary: 'Sample completed 3-day state gathering archive entry in Jaipur, Rajasthan.',
-      description:
-        'Demonstration completed Ijtema archive record showing how concluded gatherings move automatically to the Completed archive.',
-      category: categoryMap.get('state-ijtema'),
-      state: stateMap.get('rajasthan'),
-      district: districtMap.get('jaipur'),
-      city: cityMap.get('jaipur-city'),
-      venueName: 'Delhi Road Open Grounds (Sample)',
-      venueAddress: 'Amer Road Sector, Jaipur, Rajasthan 302002',
-      startDateTime: rajStart.toDate(),
-      endDateTime: rajEnd.toDate(),
-      organizerName: 'Rajasthan State Desk (Sample)',
-      publicationStatus: 'published',
-      overrideStatus: 'none',
-      isFeatured: false,
-      isVerified: false,
-      isSampleData: true,
-      displayPriority: 50,
-      createdBy: superAdmin._id,
-    },
-    {
-      title: 'Lucknow Zonal Ijtema',
-      slug: 'lucknow-zonal-ijtema-2026',
-      summary: 'Sample postponed zonal gathering demonstrating automatic status override handling.',
-      description:
-        'Demonstration record showing how an authorized admin postponement overrides date-based lifecycle status calculations.',
-      category: categoryMap.get('zonal-ijtema'),
-      state: stateMap.get('uttar-pradesh'),
-      district: districtMap.get('lucknow'),
-      city: cityMap.get('lucknow-city'),
-      venueName: 'Sitapur Road Ground (Sample)',
-      venueAddress: 'Sitapur Road Bypass, Lucknow, Uttar Pradesh 226021',
-      startDateTime: lucknowStart.toDate(),
-      endDateTime: lucknowEnd.toDate(),
-      organizerName: 'Lucknow Zonal Desk (Sample)',
-      publicationStatus: 'published',
-      overrideStatus: 'postponed',
-      postponedReason: 'Sample notice: Revised dates will be published after venue clearance.',
-      isFeatured: false,
-      isVerified: false,
-      isSampleData: true,
-      displayPriority: 40,
-      createdBy: superAdmin._id,
-    },
-  ];
-
-  const createdEvents = [];
-  for (const evData of demoEvents) {
-    const doc = await IjtemaEvent.findOneAndUpdate(
-      { slug: evData.slug },
-      { ...evData, publishedAt: new Date(), deletedAt: null },
-      { upsert: true, new: true },
-    );
-    await syncNormalizedEventChildren(doc);
-    createdEvents.push(doc);
-  }
-
-  // 9. Sample Announcements
-  const gujaratEvent = createdEvents[0];
-  const announcementSeeds = [
-    {
-      title: 'Sample Notice: Gate 1 Reserved for Elderly and Wheelchair Visitors (Ahmedabad)',
-      slug: 'sample-gate-1-elderly-ahmedabad',
-      type: 'transport_update',
-      content:
-        'Demonstration update for Gujarat State Ijtema: Senior citizens and visitors needing wheelchair support are requested to use Gate 1 on Sarkhej-Sanand Road.',
-      event: gujaratEvent._id,
-      state: stateMap.get('gujarat'),
-      isUrgent: true,
-      isPublished: true,
-      isSampleData: true,
-      translations: {
-        hi: {
-          title: 'नमूना सूचना: गेट 1 बुजुर्गों और व्हीलचेयर यात्रियों के लिए आरक्षित',
-          content: 'गुजरात राज्य इज्तिमा के लिए प्रदर्शन सूचना: वरिष्ठ नागरिक गेट 1 का उपयोग करें।',
-        },
-        gu: {
-          title: 'નમૂના સૂચના: ગેટ ૧ વડીલો અને વ્હીલચેર મુલાકાતીઓ માટે અનામત',
-          content: 'ગુજરાત રાજ્ય ઇજ્તેમા માટે નમૂના સૂચના: વડીલોને ગેટ ૧ નો ઉપયોગ કરવા વિનંતી.',
-        },
-        ur: {
-          title: 'نمونہ اطلاع: گیٹ 1 بزرگوں اور وہیل چیئر زائرین کے لیے مخصوص',
-          content: 'گجرات ریاستی اجتماع کے لیے نمونہ اطلاع: بزرگ حضرات گیٹ 1 استعمال کریں۔',
-        },
-      },
-    },
-    {
-      title: 'Sample Notice: Lucknow Zonal Ijtema Postponed Pending Venue Clearance',
-      slug: 'sample-lucknow-zonal-postponed',
-      type: 'postponement',
-      content:
-        'Demonstration notice: The Lucknow Zonal Ijtema has been marked as postponed. Revised dates will be published once confirmed.',
-      state: stateMap.get('uttar-pradesh'),
-      isUrgent: false,
-      isPublished: true,
-      isSampleData: true,
-    },
-  ];
-  for (const ann of announcementSeeds) {
-    await Announcement.findOneAndUpdate({ slug: ann.slug }, ann, { upsert: true, new: true });
-  }
-
+  // 8. Real Gujarat December 2026 Schedule seeded via syncGujaratDecember2026Schedule()
   // 10. CMS Pages
   const pageSeeds = [
     {

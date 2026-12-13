@@ -43,24 +43,26 @@ describe('Ijtema India REST API', () => {
     const res = await request(app).get('/api/v1/home');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.data.ongoingEvents.length).toBeGreaterThanOrEqual(1);
-    expect(res.body.data.upcomingEvents.length).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(res.body.data.ongoingEvents)).toBe(true);
+    expect(Array.isArray(res.body.data.upcomingEvents)).toBe(true);
     expect(res.body.data.states.length).toBe(36);
-    expect(res.body.data.ongoingEvents[0].computedStatus.lifecycleStatus).toBe('ongoing');
+    for (const ev of res.body.data.ongoingEvents) {
+      expect(ev.computedStatus.lifecycleStatus).toBe('ongoing');
+    }
   });
 
   it('filters events by state, status, and search query', async () => {
     const res = await request(app).get('/api/v1/events?state=gujarat&status=upcoming');
     expect(res.status).toBe(200);
-    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(1);
     for (const ev of res.body.data) {
       expect(ev.state.slug).toBe('gujarat');
       expect(['upcoming', 'starting_today']).toContain(ev.computedStatus.lifecycleStatus);
     }
 
-    const completedRes = await request(app).get('/api/v1/events?status=completed');
-    expect(completedRes.status).toBe(200);
-    expect(completedRes.body.data.some((e: { slug: string }) => e.slug === 'rajasthan-state-ijtema-2026')).toBe(true);
+    const searchRes = await request(app).get('/api/v1/events?q=Banaskantha');
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.body.data.some((e: { slug: string }) => e.slug === 'banaskantha-district-ijtema-dec-2026')).toBe(true);
   });
 
   it('validates and accepts public contact enquiries', async () => {
@@ -80,7 +82,9 @@ describe('Ijtema India REST API', () => {
   it('generates XML sitemap with published events and excludes drafts', async () => {
     const res = await request(app).get('/sitemap.xml');
     expect(res.status).toBe(200);
-    expect(res.text).toContain('/ijtema/gujarat/ahmedabad/gujarat-state-ijtema-2026');
+    expect(res.text).toContain('/ijtema/gujarat/banaskantha/banaskantha-district-ijtema-dec-2026');
+    expect(res.text).toContain('/ijtema/gujarat/ahmedabad/ahmedabad-district-ijtema-dec-2026');
+    expect(res.text).not.toContain('/ijtema/gujarat/ahmedabad/gujarat-state-ijtema-2026');
   });
 
   it('rejects unauthenticated admin requests and enforces CSRF + rotating refresh tokens', async () => {
@@ -600,8 +604,12 @@ describe('Ijtema India REST API', () => {
   });
 
   it('serves all 9 December 2026 Gujarat District Ijtema schedules with 3:00 PM start and 2:00 PM end IST', async () => {
-    const res = await request(app).get('/api/v1/events?state=gujarat&limit=50');
+    const res = await request(app).get('/api/v1/events?limit=50');
     expect(res.status).toBe(200);
+    expect(res.body.data.some((e: { isSampleData?: boolean }) => e.isSampleData === true)).toBe(false);
+    expect(
+      res.body.data.some((e: { slug: string }) => e.slug === 'gujarat-state-ijtema-2026'),
+    ).toBe(false);
 
     const expected = [
       { slug: 'banaskantha-district-ijtema-dec-2026', range: '13-15 December 2026' },
