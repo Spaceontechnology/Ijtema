@@ -18,7 +18,14 @@ import {
   type MenuLocation,
 } from '@ijtema/shared';
 import { deleteStoredFile, storeUploadedFile } from '../config/cloudinary.js';
-import { resolveSmtpConfig, sendMailWithExplicitConfig } from '../config/mailer.js';
+import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
+import {
+  buildTransactionalEmailHtml,
+  resolveSmtpConfig,
+  sendMail,
+  sendMailWithExplicitConfig,
+} from '../config/mailer.js';
 import { encryptSecret } from '../utils/secretBox.js';
 import {
   ActivityLog,
@@ -697,6 +704,9 @@ export async function adminListVolunteers(req: Request, res: Response): Promise<
 
 export async function adminUpdateVolunteer(req: Request, res: Response): Promise<void> {
   const input = volunteerUpdateSchema.parse(req.body);
+  const previous = await VolunteerApplication.findById(req.params.id).lean();
+  if (!previous) throw new AppError(404, 'Volunteer application not found', 'NOT_FOUND');
+
   const updateData: Record<string, unknown> = {
     reviewedBy: req.user!.id,
     reviewedAt: new Date(),
@@ -710,6 +720,36 @@ export async function adminUpdateVolunteer(req: Request, res: Response): Promise
     .populate('state', 'name slug')
     .populate('district', 'name slug');
   if (!updated) throw new AppError(404, 'Volunteer application not found', 'NOT_FOUND');
+
+  if (previous.status !== 'approved' && updated.status === 'approved') {
+    const areaLabel = [updated.districtName, updated.city, updated.stateName]
+      .filter(Boolean)
+      .join(', ');
+    const siteUrl = (env.publicSiteUrl || 'https://ijtema.in').replace(/\/$/, '');
+    try {
+      await sendMail({
+        to: updated.email,
+        subject: 'Volunteer Khidmat Approved - Ijtema India',
+        text: `Assalamu Alaikum ${updated.name},\n\nYour voluntary khidmat application for ${areaLabel} has been approved by the Ijtema India coordination desk.\n\nThank you for helping share verified Ijtema schedules and venue updates with the community for Sawab.\n\n- Ijtema India (${siteUrl})`,
+        html: buildTransactionalEmailHtml({
+          title: 'Volunteer Khidmat Approved',
+          greeting: `Assalamu Alaikum ${updated.name},`,
+          bodyLines: [
+            `Your voluntary khidmat application for ${areaLabel} has been approved by our coordination desk.`,
+            'Our team will coordinate with you on phone or WhatsApp regarding local Ijtema dates and schedule updates.',
+          ],
+          details: [
+            { label: 'Approved Area', value: areaLabel },
+            { label: 'Scope', value: updated.scopeType === 'state' ? 'State-wise' : 'District-wise' },
+            { label: 'Status', value: 'Approved' },
+          ],
+          siteUrl,
+        }),
+      });
+    } catch (err) {
+      logger.warn({ err, to: updated.email }, 'Failed to send volunteer status approval email');
+    }
+  }
 
   await recordActivityLog({
     req,
@@ -784,6 +824,39 @@ export async function adminApproveVolunteerAccount(req: Request, res: Response):
     entityId: String(appDoc._id),
     summary: `Approved volunteer ${appDoc.name} and created ${targetRoleSlug} login (${appDoc.stateName}${appDoc.districtName ? ` / ${appDoc.districtName}` : ''})`,
   });
+
+  const areaLabel = [appDoc.districtName, appDoc.city, appDoc.stateName].filter(Boolean).join(', ');
+  const adminLoginUrl = `${(env.adminUrl || 'https://admin.ijtema.in').replace(/\/$/, '')}/login`;
+  const siteUrl = (env.publicSiteUrl || 'https://ijtema.in').replace(/\/$/, '');
+  const roleLabel = targetRoleSlug === 'district_admin' ? 'District Coordinator' : 'State Coordinator';
+
+  try {
+    await sendMail({
+      to: appDoc.email.toLowerCase(),
+      subject: 'Volunteer Khidmat Approved - Ijtema India Coordinator Access',
+      text: `Assalamu Alaikum ${appDoc.name},\n\nYour voluntary khidmat application has been approved! Your scoped ${roleLabel} access for ${areaLabel} is now active.\n\nAdmin Portal Login: ${adminLoginUrl}\nEmail: ${appDoc.email.toLowerCase()}\nTemporary Password: ${plainPassword}\n\nPlease sign in and change or protect your credentials. JazakAllahu Khayran for helping keep Ijtema details accurate.\n\n- Ijtema India`,
+      html: buildTransactionalEmailHtml({
+        title: 'Volunteer Khidmat Approved',
+        greeting: `Assalamu Alaikum ${appDoc.name},`,
+        bodyLines: [
+          `Your voluntary khidmat application for ${areaLabel} has been approved, and your coordinator portal account is ready.`,
+          'You can now sign in to submit and update verified Ijtema dates, timings, and venue details within your assigned area.',
+        ],
+        details: [
+          { label: 'Assigned Role', value: roleLabel },
+          { label: 'Assigned Area', value: areaLabel },
+          { label: 'Portal Login URL', value: adminLoginUrl },
+          { label: 'Email', value: appDoc.email.toLowerCase() },
+          { label: 'Initial Password', value: plainPassword },
+        ],
+        footerNote:
+          'JazakAllahu Khayran for serving the community through voluntary khidmat on Ijtema India.',
+        siteUrl,
+      }),
+    });
+  } catch (err) {
+    logger.warn({ err, to: appDoc.email }, 'Failed to send volunteer coordinator approval email');
+  }
 
   res.status(201).json({
     success: true,

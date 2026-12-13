@@ -183,7 +183,7 @@ export function VolunteerPage() {
                 <div className="space-y-2">
                   <p className="font-bold">JazakAllahu Khayran! Volunteer application received.</p>
                   <p className="text-sm text-[#111827]">
-                    Our coordination desk will review your details and contact you on WhatsApp, phone, or email for your State or District coordination access.
+                    We have sent a confirmation email to your inbox. Our coordination desk will review your details and contact you on WhatsApp, phone, or email for your State or District coordination access.
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     <Link

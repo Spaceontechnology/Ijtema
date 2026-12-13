@@ -10,7 +10,8 @@ import {
   type LifecycleStatus,
 } from '@ijtema/shared';
 import { env } from '../config/env.js';
-import { sendMail } from '../config/mailer.js';
+import { logger } from '../config/logger.js';
+import { buildTransactionalEmailHtml, sendMail } from '../config/mailer.js';
 import {
   Announcement,
   BlogPost,
@@ -822,19 +823,54 @@ export async function submitVolunteerApplication(req: Request, res: Response): P
   });
 
   const settings = await Setting.findOne({ key: 'global' }).lean();
-  if (settings?.contactEmail) {
+  const siteUrl = (env.publicSiteUrl || 'https://ijtema.in').replace(/\/$/, '');
+  const scopeLabel =
+    input.scopeType === 'state' ? 'State-wise Coordinator' : 'District-wise Coordinator';
+
+  // Send confirmation email to the volunteer applicant
+  try {
     await sendMail({
-      to: settings.contactEmail,
-      subject: `[Ijtema India Volunteer] ${input.name} (${areaLabel})`,
-      text: `New voluntary khidmat application received.\n\nName: ${input.name}\nEmail: ${normalizedEmail}\nPhone/WhatsApp: ${input.phone}\nScope: ${input.scopeType}-wise\nState: ${stateDoc.name}\nDistrict: ${districtDoc?.name || 'Not selected'}\nCity/Town: ${input.city || 'N/A'}\n\nNotes:\n${input.experienceNote || 'N/A'}\n`,
+      to: normalizedEmail,
+      subject: 'Volunteer Application Received - Ijtema India Khidmat',
+      text: `Assalamu Alaikum ${input.name},\n\nJazakAllahu Khayran! Your voluntary khidmat application has been received by Ijtema India.\n\nDetails Submitted:\n- Responsibility Area: ${areaLabel}\n- Scope: ${scopeLabel}\n- Mobile / WhatsApp: ${input.phone}\n- Status: Pending Review\n\nThis is a purely voluntary community service for Sawab (with no salary). Our coordination desk will review your application and contact you shortly.\n\n- Ijtema India (${siteUrl})`,
+      html: buildTransactionalEmailHtml({
+        title: 'Volunteer Application Received',
+        greeting: `Assalamu Alaikum ${input.name},`,
+        bodyLines: [
+          'JazakAllahu Khayran! Thank you for completing your voluntary khidmat application on Ijtema India to help share verified Ijtema schedules and venue details.',
+          'Your application is currently pending review. Our coordination desk will reach out to you on phone, WhatsApp, or email once reviewed.',
+        ],
+        details: [
+          { label: 'Area', value: areaLabel },
+          { label: 'Role Scope', value: scopeLabel },
+          { label: 'Mobile / WhatsApp', value: input.phone },
+          { label: 'Service Type', value: 'Voluntary Khidmat (No Salary / For Sawab)' },
+          { label: 'Status', value: 'Pending Review' },
+        ],
+        siteUrl,
+      }),
     });
+  } catch (err) {
+    logger.warn({ err, to: normalizedEmail }, 'Failed to send volunteer confirmation email to user');
+  }
+
+  if (settings?.contactEmail) {
+    try {
+      await sendMail({
+        to: settings.contactEmail,
+        subject: `[Ijtema India Volunteer] ${input.name} (${areaLabel})`,
+        text: `New voluntary khidmat application received.\n\nName: ${input.name}\nEmail: ${normalizedEmail}\nPhone/WhatsApp: ${input.phone}\nScope: ${input.scopeType}-wise\nState: ${stateDoc.name}\nDistrict: ${districtDoc?.name || 'Not selected'}\nCity/Town: ${input.city || 'N/A'}\n\nNotes:\n${input.experienceNote || 'N/A'}\n`,
+      });
+    } catch (err) {
+      logger.warn({ err, to: settings.contactEmail }, 'Failed to send admin volunteer notification email');
+    }
   }
 
   res.status(201).json({
     success: true,
     data: { _id: appDoc._id, status: appDoc.status },
     message:
-      'JazakAllahu Khayran! Your voluntary application has been submitted for review by our team.',
+      'JazakAllahu Khayran! Your volunteer application has been completed and a confirmation email has been sent to you.',
   });
 }
 

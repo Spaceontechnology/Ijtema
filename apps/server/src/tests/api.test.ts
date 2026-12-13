@@ -636,7 +636,8 @@ describe('Ijtema India REST API', () => {
     }
   });
 
-  it('accepts volunteer applications and lets admin approve scoped district coordinator login', async () => {
+  it('accepts volunteer applications, emails the user on submission & approval, and creates scoped coordinator login', async () => {
+    const mailSpy = vi.spyOn(mailerModule, 'sendMail').mockResolvedValue(undefined);
     const [gujarat, banaskantha] = await Promise.all([
       State.findOne({ slug: 'gujarat' }),
       District.findOne({ slug: 'banaskantha' }),
@@ -673,6 +674,15 @@ describe('Ijtema India REST API', () => {
     const applicationId = applyRes.body.data._id as string;
     expect(applyRes.body.data.status).toBe('pending');
 
+    // User confirmation email sent upon completing application
+    expect(
+      mailSpy.mock.calls.some(
+        ([args]) =>
+          args.to === 'yusuf.banaskantha@example.org' &&
+          args.subject.includes('Volunteer Application Received'),
+      ),
+    ).toBe(true);
+
     // Admin lists volunteers & approves with scoped district_admin account
     const loginRes = await request(app).post('/api/v1/auth/login').send({
       email: env.adminSetupEmail,
@@ -697,6 +707,17 @@ describe('Ijtema India REST API', () => {
     expect(approveRes.body.data.user.roleSlug).toBe('district_admin');
     const issuedPassword = approveRes.body.data.issuedPassword as string;
     expect(issuedPassword).toBeTruthy();
+
+    // Approval + portal access email sent to volunteer user
+    expect(
+      mailSpy.mock.calls.some(
+        ([args]) =>
+          args.to === 'yusuf.banaskantha@example.org' &&
+          args.subject.includes('Volunteer Khidmat Approved') &&
+          args.text.includes(issuedPassword),
+      ),
+    ).toBe(true);
+    mailSpy.mockRestore();
 
     // Approved volunteer can sign in as scoped district_admin
     const volLoginRes = await request(app).post('/api/v1/auth/login').send({
