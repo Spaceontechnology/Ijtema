@@ -211,6 +211,289 @@ const BLOG_SEEDS = [
   },
 ];
 
+interface GujaratDec2026ScheduleItem {
+  name: string;
+  slug: string;
+  cityName: string;
+  citySlug: string;
+  startDay: number;
+  endDay: number;
+  tr: { hi: string; gu: string; ur: string };
+}
+
+const GUJARAT_DEC_2026_SCHEDULE: GujaratDec2026ScheduleItem[] = [
+  {
+    name: 'Banaskantha',
+    slug: 'banaskantha',
+    cityName: 'Palanpur',
+    citySlug: 'palanpur',
+    startDay: 13,
+    endDay: 15,
+    tr: { hi: 'बनासकांठा', gu: 'બનાસકાંઠા', ur: 'بناسکانٹھا' },
+  },
+  {
+    name: 'Sabarkantha',
+    slug: 'sabarkantha',
+    cityName: 'Himatnagar',
+    citySlug: 'himatnagar',
+    startDay: 15,
+    endDay: 17,
+    tr: { hi: 'साबरकांठा', gu: 'સાબરકાંઠા', ur: 'سابرکانٹھا' },
+  },
+  {
+    name: 'Surendranagar',
+    slug: 'surendranagar',
+    cityName: 'Surendranagar City',
+    citySlug: 'surendranagar-city',
+    startDay: 17,
+    endDay: 19,
+    tr: { hi: 'सुरेन्द्रनगर', gu: 'સુરેન્દ્રનગર', ur: 'سریندرنگر' },
+  },
+  {
+    name: 'Kachchh',
+    slug: 'kachchh',
+    cityName: 'Bhuj',
+    citySlug: 'bhuj',
+    startDay: 19,
+    endDay: 21,
+    tr: { hi: 'कच्छ', gu: 'કચ્છ', ur: 'کچھ' },
+  },
+  {
+    name: 'Jamnagar',
+    slug: 'jamnagar',
+    cityName: 'Jamnagar City',
+    citySlug: 'jamnagar-city',
+    startDay: 21,
+    endDay: 23,
+    tr: { hi: 'जामनगर', gu: 'જામનગર', ur: 'جامنگر' },
+  },
+  {
+    name: 'Junagadh',
+    slug: 'junagadh',
+    cityName: 'Junagadh City',
+    citySlug: 'junagadh-city',
+    startDay: 23,
+    endDay: 25,
+    tr: { hi: 'जूनागढ़', gu: 'જુનાગઢ', ur: 'جوناگڑھ' },
+  },
+  {
+    name: 'Amreli',
+    slug: 'amreli',
+    cityName: 'Amreli City',
+    citySlug: 'amreli-city',
+    startDay: 25,
+    endDay: 27,
+    tr: { hi: 'अमरेली', gu: 'અમરેલી', ur: 'امریلی' },
+  },
+  {
+    name: 'Bhavnagar',
+    slug: 'bhavnagar',
+    cityName: 'Bhavnagar City',
+    citySlug: 'bhavnagar-city',
+    startDay: 27,
+    endDay: 29,
+    tr: { hi: 'भावनगर', gu: 'ભાવનગર', ur: 'بھاونگر' },
+  },
+  {
+    name: 'Ahmedabad',
+    slug: 'ahmedabad',
+    cityName: 'Ahmedabad City',
+    citySlug: 'ahmedabad-city',
+    startDay: 29,
+    endDay: 31,
+    tr: { hi: 'अहमदाबाद', gu: 'અમદાવાદ', ur: 'احمد آباد' },
+  },
+];
+
+export async function syncGujaratDecember2026Schedule(force = false): Promise<void> {
+  const SYNC_KEY = 'gujarat-dec-2026-v2';
+  if (!force) {
+    const existingSetting = await Setting.findOne({ key: 'global' })
+      .select('+syncedScheduleKeys')
+      .lean();
+    if (existingSetting?.syncedScheduleKeys?.includes(SYNC_KEY)) {
+      return;
+    }
+  }
+
+  const [gujaratState, districtCategory, adminUser] = await Promise.all([
+    State.findOne({ slug: 'gujarat' }).lean(),
+    EventCategory.findOne({ slug: 'district-ijtema' }).lean(),
+    User.findOne({ isActive: true }).sort({ createdAt: 1 }).lean(),
+  ]);
+
+  if (!gujaratState || !districtCategory || !adminUser) {
+    return;
+  }
+
+  for (const item of GUJARAT_DEC_2026_SCHEDULE) {
+    const districtDoc = await District.findOneAndUpdate(
+      { slug: item.slug },
+      {
+        $setOnInsert: {
+          name: item.name,
+          slug: item.slug,
+          state: gujaratState._id,
+          isActive: true,
+          translations: { en: item.name, ...item.tr },
+        },
+      },
+      { upsert: true, new: true },
+    );
+
+    const cityDoc = await City.findOneAndUpdate(
+      { slug: item.citySlug },
+      {
+        $setOnInsert: {
+          name: item.cityName,
+          slug: item.citySlug,
+          state: gujaratState._id,
+          district: districtDoc._id,
+          isActive: true,
+        },
+      },
+      { upsert: true, new: true },
+    );
+
+    const sDay = String(item.startDay).padStart(2, '0');
+    const mDay = String(item.startDay + 1).padStart(2, '0');
+    const eDay = String(item.endDay).padStart(2, '0');
+
+    const startDate = dayjs.tz(`2026-12-${sDay} 15:00`, 'YYYY-MM-DD HH:mm', APP_TIMEZONE).toDate();
+    const endDate = dayjs.tz(`2026-12-${eDay} 14:00`, 'YYYY-MM-DD HH:mm', APP_TIMEZONE).toDate();
+    const eventSlug = `${item.slug}-district-ijtema-dec-2026`;
+
+    const existingEvent = await IjtemaEvent.findOne({ slug: eventSlug }).lean();
+    if (existingEvent?.deletedAt && !force) {
+      continue;
+    }
+
+    const payload = {
+      title: `${item.name} District Ijtema`,
+      slug: eventSlug,
+      summary: `3-day District Ijtema in ${item.name}, Gujarat (${item.startDay} to ${item.endDay} December 2026, starting 3:00 PM IST and concluding 2:00 PM IST).`,
+      description: `3-day Tablighi Jamaat District Ijtema in ${item.name} District, Gujarat (${item.tr.gu}). Gathering begins on ${item.startDay} December 2026 at 3:00 PM IST, with Final Dua at approximately 12:00 PM IST and concluding departure up to 2:00 PM IST on ${item.endDay} December 2026.`,
+      category: districtCategory._id,
+      state: gujaratState._id,
+      district: districtDoc._id,
+      city: cityDoc._id,
+      venueName: `${item.name} District Ijtema Ground`,
+      venueAddress: `${item.name} District, Gujarat`,
+      startDateTime: startDate,
+      endDateTime: endDate,
+      organizerName: `${item.name} District Organizing Committee`,
+      importantInstructions:
+        'Gathering starts at 3:00 PM IST on Day 1. Final Dua is at approximately 12:00 PM IST on Day 3, concluding by 2:00 PM IST. Exact local ground directions may be confirmed with the district coordination desk.',
+      finalDua: {
+        available: true,
+        date: `2026-12-${eDay}`,
+        time: 'Approx. 12:00 PM IST',
+        instructions: `Final Dua at approximately 12:00 PM IST on ${item.endDay} December 2026, followed by orderly departure up to 2:00 PM IST.`,
+      },
+      schedules: [
+        {
+          dayNumber: 1,
+          date: `2026-12-${sDay}`,
+          startTime: '15:00',
+          endTime: '21:30',
+          title: 'Arrival, Opening Bayan & Evening Sessions',
+          category: 'arrival',
+          description: `Ijtema commences at 3:00 PM IST in ${item.name} District.`,
+        },
+        {
+          dayNumber: 2,
+          date: `2026-12-${mDay}`,
+          startTime: '05:30',
+          endTime: '21:30',
+          title: 'Morning Taleem, Mashwara & Full Day Bayanat',
+          category: 'bayan',
+          description: 'Full-day spiritual discourses, taleem circles, and prayer blocks.',
+        },
+        {
+          dayNumber: 3,
+          date: `2026-12-${eDay}`,
+          startTime: '05:30',
+          endTime: '11:45',
+          title: 'Morning Taleem, Mashwara & Concluding Bayan',
+          category: 'bayan',
+          description: 'Morning guidance and preparation prior to the Final Dua.',
+        },
+        {
+          dayNumber: 3,
+          date: `2026-12-${eDay}`,
+          startTime: '12:00',
+          endTime: '14:00',
+          title: 'Final Dua (Approx. 12:00 PM IST) & Dispersal',
+          category: 'dua',
+          description: 'Collective Final Dua at approximately 12:00 PM IST, followed by departure up to 2:00 PM IST.',
+          isFinalDua: true,
+        },
+      ],
+      facilities: [
+        { key: 'drinking_water', label: 'Drinking Water', available: true },
+        { key: 'wudu', label: 'Wudu Facilities', available: true },
+        { key: 'toilets', label: 'Sanitation & Toilets', available: true },
+        { key: 'accommodation', label: 'Attendee Tents', available: true },
+      ],
+      publicationStatus: 'published' as const,
+      overrideStatus: 'none' as const,
+      isFeatured: item.slug === 'banaskantha' || item.slug === 'ahmedabad',
+      isVerified: true,
+      isSampleData: false,
+      displayPriority: 95 - item.startDay,
+      publishedAt: new Date(),
+      deletedAt: null,
+      translations: {
+        en: {
+          title: `${item.name} District Ijtema`,
+          summary: `3-day District Ijtema in ${item.name}, Gujarat (${item.startDay}-${item.endDay} Dec 2026, 3:00 PM to 2:00 PM IST).`,
+        },
+        hi: {
+          title: `${item.tr.hi} जिला इज्तिमा`,
+          summary: `${item.tr.hi}, गुजरात में 3 दिवसीय जिला इज्तिमा (${item.startDay} दिसंबर दोपहर 3:00 बजे से ${item.endDay} दिसंबर दोपहर 2:00 बजे तक)।`,
+        },
+        gu: {
+          title: `${item.tr.gu} જિલ્લા ઇજ્તેમા`,
+          summary: `${item.tr.gu}, ગુજરાત ખાતે ૩ દિવસીય જિલ્લા ઇજ્તેમા (${item.startDay} ડિસેમ્બર બપોરે ૩:૦૦ વાગ્યાથી ${item.endDay} ડિસેમ્બર બપોરે ૨:૦૦ વાગ્યા સુધી).`,
+        },
+        ur: {
+          title: `${item.tr.ur} ضلعی اجتماع`,
+          summary: `${item.tr.ur}، گجرات میں 3 روزہ ضلعی اجتماع (${item.startDay} دسمبر سہ پہر 3:00 بجے تا ${item.endDay} دسمبر دوپہر 2:00 بجے)۔`,
+        },
+      },
+      createdBy: adminUser._id,
+    };
+
+    const doc = existingEvent
+      ? await IjtemaEvent.findByIdAndUpdate(
+          existingEvent._id,
+          force
+            ? payload
+            : {
+                $set: {
+                  title: payload.title,
+                  description: payload.description,
+                  importantInstructions: payload.importantInstructions,
+                  finalDua: payload.finalDua,
+                  schedules: payload.schedules,
+                  translations: payload.translations,
+                },
+              },
+          { new: true },
+        )
+      : await IjtemaEvent.create(payload);
+    if (doc) {
+      await syncNormalizedEventChildren(doc);
+    }
+  }
+
+  await Setting.findOneAndUpdate(
+    { key: 'global' },
+    { $addToSet: { syncedScheduleKeys: SYNC_KEY } },
+    { upsert: true },
+  );
+}
+
 export async function syncDefaultMenuAndBlogs(): Promise<void> {
   const headerMenu = await Menu.findOne({ location: 'header' });
   if (!headerMenu) {
@@ -1078,6 +1361,8 @@ export async function ensureSeeded(force = false): Promise<void> {
       { upsert: true, new: true },
     );
   }
+
+  await syncGujaratDecember2026Schedule(true);
 
   logger.info('Database seeding completed.');
 }

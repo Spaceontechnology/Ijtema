@@ -598,4 +598,33 @@ describe('Ijtema India REST API', () => {
       .send({ name: 'Primary Header Navigation', items: originalItems });
     expect(restoreRes.status).toBe(200);
   });
+
+  it('serves all 9 December 2026 Gujarat District Ijtema schedules with 3:00 PM start and 2:00 PM end IST', async () => {
+    const res = await request(app).get('/api/v1/events?state=gujarat&limit=50');
+    expect(res.status).toBe(200);
+
+    const expected = [
+      { slug: 'banaskantha-district-ijtema-dec-2026', range: '13-15 December 2026' },
+      { slug: 'sabarkantha-district-ijtema-dec-2026', range: '15-17 December 2026' },
+      { slug: 'surendranagar-district-ijtema-dec-2026', range: '17-19 December 2026' },
+      { slug: 'kachchh-district-ijtema-dec-2026', range: '19-21 December 2026' },
+      { slug: 'jamnagar-district-ijtema-dec-2026', range: '21-23 December 2026' },
+      { slug: 'junagadh-district-ijtema-dec-2026', range: '23-25 December 2026' },
+      { slug: 'amreli-district-ijtema-dec-2026', range: '25-27 December 2026' },
+      { slug: 'bhavnagar-district-ijtema-dec-2026', range: '27-29 December 2026' },
+      { slug: 'ahmedabad-district-ijtema-dec-2026', range: '29-31 December 2026' },
+    ];
+
+    for (const item of expected) {
+      const ev = res.body.data.find((e: { slug: string }) => e.slug === item.slug);
+      expect(ev).toBeTruthy();
+      expect(ev.title).not.toContain('Dec ');
+      expect(ev.isSampleData).toBe(false);
+      expect(ev.finalDua?.time).toBe('Approx. 12:00 PM IST');
+      expect(ev.computedStatus.istStartFormatted).toBe('03:00 PM');
+      expect(ev.computedStatus.istEndFormatted).toBe('02:00 PM');
+      expect(ev.computedStatus.istDateRangeLabel).toBe(item.range);
+      expect(ev.computedStatus.totalDays).toBe(3);
+    }
+  });
 });

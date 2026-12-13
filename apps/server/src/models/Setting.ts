@@ -34,6 +34,7 @@ export interface ISetting extends Document {
   smtpPassEncrypted?: string;
   smtpFrom?: string;
   loginOtpEnabled?: boolean;
+  syncedScheduleKeys?: string[];
 }
 
 const settingSchema = new Schema<ISetting>(
@@ -88,6 +89,7 @@ const settingSchema = new Schema<ISetting>(
     smtpPassEncrypted: { type: String, default: '', select: false },
     smtpFrom: { type: String, default: 'Ijtema India <no-reply@ijtema.in>', select: false },
     loginOtpEnabled: { type: Boolean, default: true, select: false },
+    syncedScheduleKeys: { type: [String], default: [], select: false },
   },
   { timestamps: true },
 );
