@@ -728,10 +728,23 @@ describe('Ijtema India REST API', () => {
     expect(volLoginRes.body.data.user.role.slug).toBe('district_admin');
   });
 
-  it('includes Ilol campus layout map on Sabarkantha District Ijtema and supports admin map uploads', async () => {
+  it('includes Ilol campus layout map and full 3-day English programme on Sabarkantha District Ijtema and supports admin map uploads', async () => {
     const sabRes = await request(app).get('/api/v1/events/sabarkantha-district-ijtema-dec-2026');
     expect(sabRes.status).toBe(200);
     expect(sabRes.body.data.venueName).toContain('Ilol');
+    expect(sabRes.body.data.schedules.length).toBe(14);
+    expect(
+      sabRes.body.data.schedules.some(
+        (s: { speaker?: string; title: string }) =>
+          s.speaker === 'Maulana Yasin Surat Sahab' && s.title.includes('Maghrib'),
+      ),
+    ).toBe(true);
+    expect(
+      sabRes.body.data.schedules.some(
+        (s: { speaker?: string; isFinalDua?: boolean }) =>
+          s.speaker === 'Maulana Ismail Sahab' && s.isFinalDua === true,
+      ),
+    ).toBe(true);
     expect(
       sabRes.body.data.documents.some(
         (d: { docType: string; url: string }) =>
