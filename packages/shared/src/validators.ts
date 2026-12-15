@@ -62,6 +62,16 @@ export const scheduleItemSchema = z.object({
   description: z.string().trim().max(1500).optional().or(z.literal('')),
   instructions: z.string().trim().max(1000).optional().or(z.literal('')),
   isFinalDua: z.boolean().optional(),
+  translations: z
+    .record(
+      z.object({
+        title: z.string().max(200).optional(),
+        speaker: z.string().max(160).optional(),
+        description: z.string().max(1500).optional(),
+        instructions: z.string().max(1000).optional(),
+      }),
+    )
+    .optional(),
 });
 
 export const facilityItemSchema = z.object({
@@ -171,7 +181,12 @@ export const eventUpsertSchema = z
           title: z.string().max(200).optional(),
           summary: z.string().max(500).optional(),
           description: z.string().max(10000).optional(),
+          venueName: z.string().max(200).optional(),
+          venueAddress: z.string().max(500).optional(),
           organizerName: z.string().max(200).optional(),
+          importantInstructions: z.string().max(3000).optional(),
+          finalDuaTime: z.string().max(120).optional(),
+          finalDuaInstructions: z.string().max(1000).optional(),
           guidelines: z.array(z.string()).optional(),
           venueNotes: z.string().max(1000).optional(),
         }),

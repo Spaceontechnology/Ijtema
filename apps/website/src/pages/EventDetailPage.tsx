@@ -12,7 +12,8 @@ import {
   Train,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { AnnouncementDTO } from '@ijtema/shared';
 import { publicApi } from '../services/api';
@@ -20,7 +21,7 @@ import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { useLiveEventStatus } from '../components/EventCountdown';
 import { EventProgress } from '../components/EventProgress';
 import { EventStatus } from '../components/EventStatus';
-import { ProgrammeTimeline } from '../components/ProgrammeTimeline';
+import { ProgrammeTimeline, type ProgrammeLangMode } from '../components/ProgrammeTimeline';
 import { EmptyState, ErrorState, LoadingState } from '../components/UIStates';
 import {
   buildDirectionsUrl,
@@ -182,7 +183,41 @@ function EventDetailLoaded({
   shareFeedback: string;
   onShare: () => Promise<void>;
 }) {
+  const { i18n } = useTranslation();
   const live = useLiveEventStatus(event);
+  const hasGujaratiContent = Boolean(
+    event.translations?.gu || event.schedules?.some((s) => Boolean(s.translations?.gu?.title)),
+  );
+  const [langMode, setLangMode] = useState<ProgrammeLangMode>(() =>
+    i18n.language === 'gu' && hasGujaratiContent
+      ? 'gu'
+      : hasGujaratiContent
+        ? 'both'
+        : 'en',
+  );
+
+  useEffect(() => {
+    if (i18n.language === 'gu' && hasGujaratiContent) {
+      setLangMode('gu');
+    }
+  }, [i18n.language, hasGujaratiContent]);
+
+  const gu = event.translations?.gu;
+  const useGuOnly = langMode === 'gu' && Boolean(gu);
+  const displayTitle = useGuOnly && gu?.title ? gu.title : event.title;
+  const displaySummary = useGuOnly && gu?.summary ? gu.summary : event.summary;
+  const displayDescription = useGuOnly && gu?.description ? gu.description : event.description;
+  const displayVenueName = useGuOnly && gu?.venueName ? gu.venueName : event.venueName;
+  const displayVenueAddress = useGuOnly && gu?.venueAddress ? gu.venueAddress : event.venueAddress;
+  const displayOrganizer = useGuOnly && gu?.organizerName ? gu.organizerName : event.organizerName;
+  const displayInstructions =
+    useGuOnly && gu?.importantInstructions ? gu.importantInstructions : event.importantInstructions;
+  const displayDuaTime = useGuOnly && gu?.finalDuaTime ? gu.finalDuaTime : event.finalDua?.time;
+  const displayDuaInstructions =
+    useGuOnly && gu?.finalDuaInstructions
+      ? gu.finalDuaInstructions
+      : event.finalDua?.instructions;
+
   const stateObj = typeof event.state === 'object' ? event.state : null;
   const districtObj = typeof event.district === 'object' ? event.district : null;
   const categoryName = typeof event.category === 'object' ? event.category.name : 'Ijtema';
@@ -264,11 +299,51 @@ function EventDetailLoaded({
             isSampleData={event.isSampleData}
             isVerified={event.isVerified}
           />
-          <span className="text-xs font-semibold text-[#064E3B]">{categoryName}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasGujaratiContent && (
+              <div
+                className="no-print inline-flex rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] p-0.5"
+                role="group"
+                aria-label="Event language"
+              >
+                {(
+                  [
+                    { key: 'both', label: 'EN + ગુજરાતી' },
+                    { key: 'en', label: 'English' },
+                    { key: 'gu', label: 'ગુજરાતી' },
+                  ] as const
+                ).map((opt) => {
+                  const selected = langMode === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setLangMode(opt.key)}
+                      className={`min-h-[38px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+                        selected
+                          ? 'bg-[#064E3B] text-white'
+                          : 'text-[#111827] hover:text-[#064E3B]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <span className="text-xs font-semibold text-[#064E3B]">{categoryName}</span>
+          </div>
         </div>
 
-        <h1 className="mt-3 break-words text-2xl font-bold text-[#111827] sm:text-3xl">{event.title}</h1>
-        <p className="mt-1.5 break-words text-sm text-[#475569] sm:text-base">{event.summary}</p>
+        <h1 className="mt-3 break-words text-2xl font-bold text-[#111827] sm:text-3xl">{displayTitle}</h1>
+        {langMode === 'both' && gu?.title && (
+          <p className="mt-0.5 text-lg font-bold text-[#064E3B]">{gu.title}</p>
+        )}
+        <p className="mt-1.5 break-words text-sm text-[#475569] sm:text-base">{displaySummary}</p>
+        {langMode === 'both' && gu?.summary && (
+          <p className="mt-1 break-words text-sm text-[#475569]">{gu.summary}</p>
+        )}
 
         <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl bg-[#F8FAF9] p-4 sm:grid-cols-3">
           <div>
@@ -286,7 +361,7 @@ function EventDetailLoaded({
           <div>
             <p className="text-xs font-medium text-[#475569]">Venue</p>
             <p className="mt-0.5 text-sm font-bold text-[#111827]">
-              {event.venueName}, {districtObj?.name}
+              {displayVenueName}, {districtObj?.name}
             </p>
           </div>
         </div>
@@ -413,41 +488,53 @@ function EventDetailLoaded({
         className="space-y-5"
       >
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-          <h2 className="text-lg font-bold text-[#111827]">About this Gathering</h2>
+          <h2 className="text-lg font-bold text-[#111827]">
+            {useGuOnly ? 'આ ઇજ્તેમા વિશે માહિતી' : 'About this Gathering'}
+          </h2>
           <p className="whitespace-pre-line text-sm leading-relaxed text-[#475569] sm:text-base">
-            {event.description}
+            {displayDescription}
           </p>
+          {langMode === 'both' && gu?.description && (
+            <p className="whitespace-pre-line border-t border-[#E2E8F0] pt-3 text-sm leading-relaxed text-[#475569]">
+              {gu.description}
+            </p>
+          )}
 
           <dl className="grid grid-cols-1 gap-4 border-t border-[#E2E8F0] pt-4 sm:grid-cols-2">
             <div>
               <dt className="text-xs font-semibold text-[#475569]">Organizer</dt>
               <dd className="mt-1 text-sm font-semibold text-[#111827]">
-                {event.organizerName}
+                {displayOrganizer}
               </dd>
             </div>
             <div>
               <dt className="text-xs font-semibold text-[#475569]">Full Address</dt>
               <dd className="mt-1 text-sm text-[#111827]">
-                {event.venueName}, {event.venueAddress}
+                {displayVenueName}, {displayVenueAddress}
               </dd>
             </div>
           </dl>
 
-          {event.importantInstructions && (
+          {displayInstructions && (
             <div className="rounded-xl bg-[#E8F5EC] p-4 text-sm text-[#064E3B]">
-              <strong>Note:</strong> {event.importantInstructions}
+              <strong>{useGuOnly ? 'નોંધ:' : 'Note:'}</strong> {displayInstructions}
             </div>
           )}
         </div>
 
         {event.finalDua?.available && (
           <div className="rounded-2xl border border-[#C9A96E] bg-white p-5">
-            <h2 className="text-base font-bold text-[#064E3B]">Final Dua Schedule</h2>
+            <h2 className="text-base font-bold text-[#064E3B]">
+              {useGuOnly ? 'આખરી દુઆનો સમય' : 'Final Dua Schedule'}
+            </h2>
             <p className="mt-1.5 text-sm text-[#111827]">
-              {event.finalDua.date} at <strong>{event.finalDua.time}</strong>
+              {event.finalDua.date} at <strong>{displayDuaTime}</strong>
             </p>
-            {event.finalDua.instructions && (
-              <p className="mt-1 text-sm text-[#475569]">{event.finalDua.instructions}</p>
+            {displayDuaInstructions && (
+              <p className="mt-1 text-sm text-[#475569]">{displayDuaInstructions}</p>
+            )}
+            {langMode === 'both' && gu?.finalDuaInstructions && (
+              <p className="mt-1 text-xs text-[#475569]">{gu.finalDuaInstructions}</p>
             )}
           </div>
         )}
@@ -508,6 +595,8 @@ function EventDetailLoaded({
           schedules={event.schedules}
           activeSessionId={live.currentSession?._id}
           activeSessionTitle={live.currentSession?.title}
+          langMode={langMode}
+          onLangModeChange={setLangMode}
         />
       </section>
 
@@ -522,8 +611,8 @@ function EventDetailLoaded({
         <div className="flex items-start gap-2.5 text-sm">
           <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#064E3B]" aria-hidden="true" />
           <div>
-            <p className="font-bold text-[#111827]">{event.venueName}</p>
-            <p className="text-[#475569]">{event.venueAddress}</p>
+            <p className="font-bold text-[#111827]">{displayVenueName}</p>
+            <p className="text-[#475569]">{displayVenueAddress}</p>
           </div>
         </div>
 

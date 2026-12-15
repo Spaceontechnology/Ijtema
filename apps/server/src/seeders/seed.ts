@@ -319,7 +319,7 @@ const DUMMY_EVENT_SLUGS = [
 ];
 
 export async function syncGujaratDecember2026Schedule(force = false): Promise<void> {
-  const SYNC_KEY = 'gujarat-dec-2026-v5';
+  const SYNC_KEY = 'gujarat-dec-2026-v6';
   if (!force) {
     const existingSetting = await Setting.findOne({ key: 'global' })
       .select('+syncedScheduleKeys')
@@ -423,6 +423,13 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         category: 'arrival',
         description:
           'Tuesday, 15 December 2026: Incoming jamaats arrive at Ilol Ijtema Ground (Ilol - Panpur Road) starting 3:00 PM IST.',
+        translations: {
+          gu: {
+            title: 'આગમન અને જમાત વ્યવસ્થા (બપોરે 3:00 વાગ્યાથી શરૂ)',
+            description:
+              'તા. 15 ડિસેમ્બર, મંગળવાર: બપોરે 3:00 વાગ્યાથી ઈલોલ - પાણપુર રોડ, ઈલોલ ઈજ્તેમા મેદાન ખાતે આગમન.',
+          },
+        },
       },
       {
         dayNumber: 1,
@@ -434,6 +441,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Maulana Yasin Surat Sahab',
         description: 'Opening bayan after Maghrib salah on Tuesday, 15 December 2026.',
         instructions: 'Begins immediately after Maghrib salah.',
+        translations: {
+          gu: {
+            title: 'મગરિબ પછી: બયાન',
+            speaker: 'મૌલાના યાસીન સુરત સાહેબ',
+            description: 'તારીખ: 15 ડિસેમ્બર, મંગળવાર: મગરિબ નમાઝ પછી.',
+            instructions: 'મગરિબની નમાઝ પછી તરત જ શરૂ થશે.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -445,6 +460,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Maulana Irfan Sahab',
         description: 'Wednesday, 16 December 2026: Morning bayan after Fajr salah inside the main pandal.',
         instructions: 'Begins after Fajr salah in the Main Pandal.',
+        translations: {
+          gu: {
+            title: 'ફજર પછી, પંડાલમાં',
+            speaker: 'મૌલાના ઇરફાન સાહેબ',
+            description: 'તારીખ: 16 ડિસેમ્બર, બુધવાર: ફજર પછી પંડાલમાં બયાન.',
+            instructions: 'ફજરની નમાઝ પછી મુખ્ય પંડાલમાં.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -456,6 +479,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Maulana Ahmad Hussain Sahab',
         description: 'Zonal karguzari and coordination review session after Fajr salah.',
         instructions: 'Follows after Fajr salah.',
+        translations: {
+          gu: {
+            title: 'ફજર પછી, ઝોનની કારગુઝારી',
+            speaker: 'મૌલાના અહમદ હુસૈન સાહેબ',
+            description: 'ફજર પછી ઝોનની કારગુઝારીની બેઠક.',
+            instructions: 'ફજરની નમાઝ પછી.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -466,6 +497,13 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         category: 'bayan',
         speaker: 'Mufti Ilyas Sahab',
         description: 'Special guidance session at 10:00 AM IST among invited community elders and key attendees.',
+        translations: {
+          gu: {
+            title: 'સવારે 10 વાગ્યે, ખાસ લોકોમાં',
+            speaker: 'મુફ્તી ઇલિયાસ સાહેબ',
+            description: 'સવારે 10:00 વાગ્યે ખાસ લોકોમાં વિશેષ માર્ગદર્શન.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -476,6 +514,13 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         category: 'bayan',
         speaker: 'Maulana A. Rahman Sahab',
         description: 'Dedicated gathering for Ulama at 11:00 AM IST inside the Ibadatgah.',
+        translations: {
+          gu: {
+            title: 'સવારે 11 વાગ્યે, ઇબાદતગાહમાં ઉલમાઓ વચ્ચે',
+            speaker: 'મૌલાના આ રહમાંન સાહેબ',
+            description: 'સવારે 11:00 વાગ્યે ઇબાદતગાહમાં ઉલમાએ કિરામ વચ્ચે વિશેષ નિશિસ્ત.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -487,6 +532,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Maulana Abid Sahab',
         description: 'Afternoon bayan after Zohr salah inside the main pandal.',
         instructions: 'Begins after Zohr salah.',
+        translations: {
+          gu: {
+            title: 'ઝુહર પછી, પંડાલમાં',
+            speaker: 'મૌલાના આબીદ સાહેબ',
+            description: 'ઝુહરની નમાઝ પછી મુખ્ય પંડાલમાં બયાન.',
+            instructions: 'ઝુહરની નમાઝ પછી.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -498,6 +551,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Maulana Yasin Surti Sahab',
         description: 'Collective Nikah gathering and sunnah guidance after Asr salah.',
         instructions: 'Begins after Asr salah.',
+        translations: {
+          gu: {
+            title: 'અસર પછી, નિકાહની મજલિસ',
+            speaker: 'મૌલાના યાસીન સુરતી સાહેબ',
+            description: 'અસરની નમાઝ પછી સામૂહિક નિકાહની મજલિસ.',
+            instructions: 'અસરની નમાઝ પછી.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -510,6 +571,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         description:
           'Guidance session after Asr salah in the Ibadatgah specifically for school, college, and modern-education students.',
         instructions: 'Begins after Asr salah in the Ibadatgah.',
+        translations: {
+          gu: {
+            title: 'અસર પછી, ઇબાદતગાહમાં આધુનિક શિક્ષણના વિદ્યાર્થીઓ વચ્ચે',
+            speaker: 'મૌલાના ફરીદ સાહેબ',
+            description: 'અસર પછી ઇબાદતગાહમાં શાળા-કોલેજ અને આધુનિક શિક્ષણના વિદ્યાર્થીઓ વચ્ચે વિશેષ બયાન.',
+            instructions: 'અસરની નમાઝ પછી ઇબાદતગાહમાં.',
+          },
+        },
       },
       {
         dayNumber: 2,
@@ -521,6 +590,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Maulana Ismail Sahab',
         description: 'Evening bayan after Maghrib salah inside the main pandal.',
         instructions: 'Begins after Maghrib salah in the Main Pandal.',
+        translations: {
+          gu: {
+            title: 'મગરિબ પછી, પંડાલમાં',
+            speaker: 'મૌલાના ઇસ્માઇલ સાહેબ',
+            description: 'મગરિબની નમાઝ પછી મુખ્ય પંડાલમાં બયાન.',
+            instructions: 'મગરિબની નમાઝ પછી મુખ્ય પંડાલમાં.',
+          },
+        },
       },
       {
         dayNumber: 3,
@@ -532,6 +609,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Mufti Ilyas Sahab',
         description: 'Thursday, 17 December 2026: Final morning bayan after Fajr salah inside the main pandal.',
         instructions: 'Begins after Fajr salah in the Main Pandal.',
+        translations: {
+          gu: {
+            title: 'ફજર પછી, પંડાલમાં',
+            speaker: 'મુફ્તી ઇલિયાસ સાહેબ',
+            description: 'તારીખ: 17 ડિસેમ્બર, ગુરૂવાર: ફજર પછી મુખ્ય પંડાલમાં બયાન.',
+            instructions: 'ફજરની નમાઝ પછી મુખ્ય પંડાલમાં.',
+          },
+        },
       },
       {
         dayNumber: 3,
@@ -543,6 +628,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         speaker: 'Maulana Farid Sahab',
         description: 'Amaal karguzari session after Fajr salah inside the Ibadatgah.',
         instructions: 'Begins after Fajr salah in the Ibadatgah.',
+        translations: {
+          gu: {
+            title: 'ફજર પછી, ઇબાદતગાહમાં આમાલની કારગુઝારી',
+            speaker: 'મૌલાના ફરીદ સાહેબ',
+            description: 'ફજર પછી ઇબાદતગાહમાં આમાલની કારગુઝારી.',
+            instructions: 'ફજરની નમાઝ પછી ઇબાદતગાહમાં.',
+          },
+        },
       },
       {
         dayNumber: 3,
@@ -553,6 +646,13 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         category: 'bayan',
         speaker: 'Maulana A. Rahman Sahab',
         description: 'Concluding bayanat, final advice, and tashkeel guidance prior to Final Dua.',
+        translations: {
+          gu: {
+            title: 'આખરી મજલિસ',
+            speaker: 'મૌલાના આ રહમાંન સાહેબ',
+            description: 'આખરી મજલિસ, હિદાયત અને તશ્કીલ.',
+          },
+        },
       },
       {
         dayNumber: 3,
@@ -565,6 +665,14 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         description:
           'Collective Final Dua led by Maulana Ismail Sahab at approximately 12:00 PM IST, followed by departure up to 2:00 PM IST.',
         isFinalDua: true,
+        translations: {
+          gu: {
+            title: 'દુઆ (આશરે બપોરે 12:00 વાગ્યે) અને રવાનગી',
+            speaker: 'મૌલાના ઇસ્માઇલ સાહેબ',
+            description:
+              'આશરે બપોરે 12:00 વાગ્યે સામૂહિક દુઆ અને ત્યારબાદ બપોરે 2:00 વાગ્યા સુધી વ્યવસ્થિત રવાનગી.',
+          },
+        },
       },
     ];
 
@@ -690,7 +798,23 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         },
         gu: {
           title: `${item.tr.gu} જિલ્લા ઇજ્તેમા`,
-          summary: `${item.tr.gu}, ગુજરાત ખાતે ૩ દિવસીય જિલ્લા ઇજ્તેમા (${item.startDay} ડિસેમ્બર બપોરે ૩:૦૦ વાગ્યાથી ${item.endDay} ડિસેમ્બર બપોરે ૨:૦૦ વાગ્યા સુધી).`,
+          summary: isSabarkantha
+            ? 'ઈલોલ - પાણપુર રોડ, સાબરકાંઠા ખાતે ૧૫ થી ૧૭ ડિસેમ્બર ૨૦૨૬ (બપોરે ૩:૦૦ વાગ્યાથી ૨:૦૦ વાગ્યા સુધી) ૩ દિવસીય જિલ્લા ઇજ્તેમા.'
+            : `${item.tr.gu}, ગુજરાત ખાતે ૩ દિવસીય જિલ્લા ઇજ્તેમા (${item.startDay} ડિસેમ્બર બપોરે ૩:૦૦ વાગ્યાથી ${item.endDay} ડિસેમ્બર બપોરે ૨:૦૦ વાગ્યા સુધી).`,
+          ...(isSabarkantha
+            ? {
+                description:
+                  'સાબરકાંઠા જિલ્લાનો ૩ દિવસીય તબ્લીગી જમાત ઇજ્તેમા (તા. ૧૫, ૧૬, ૧૭ ડિસેમ્બર ૨૦૨૬) ઈલોલ - પાણપુર રોડ ખાતે. તા. ૧૫ ડિસેમ્બર બપોરે ૩:૦૦ વાગ્યે શરૂ અને તા. ૧૭ ડિસેમ્બર આશરે બપોરે ૧૨:૦૦ વાગ્યે આખરી દુઆ (મૌલાના ઇસ્માઇલ સાહેબ) અને બપોરે ૨:૦૦ વાગ્યા સુધી રવાનગી.',
+                venueName: 'ઈલોલ ઈજ્તેમા મેદાન (ઈલોલ - પાણપુર રોડ)',
+                venueAddress: 'ઈલોલ - પાણપુર રોડ, સાબરકાંઠા જિલ્લો, ગુજરાત',
+                organizerName: 'સાબરકાંઠા જિલ્લા આયોજન સમિતિ',
+                importantInstructions:
+                  'પ્રથમ દિવસે બપોરે ૩:૦૦ વાગ્યે શરૂઆત, ત્રીજા દિવસે આશરે બપોરે ૧૨:૦૦ વાગ્યે દુઆ અને ૨:૦૦ વાગ્યે સમાપન.',
+                finalDuaTime: 'આશરે બપોરે 12:00 વાગ્યે (IST)',
+                finalDuaInstructions:
+                  'આખરી મજલિસ (મૌલાના આ રહમાંન સાહેબ) બાદ આશરે બપોરે ૧૨:૦૦ વાગ્યે મૌલાના ઇસ્માઇલ સાહેબ દ્વારા દુઆ.',
+              }
+            : {}),
         },
         ur: {
           title: `${item.tr.ur} ضلعی اجتماع`,

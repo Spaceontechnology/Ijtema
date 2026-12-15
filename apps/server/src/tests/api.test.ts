@@ -741,10 +741,13 @@ describe('Ijtema India REST API', () => {
     ).toBe(true);
     expect(
       sabRes.body.data.schedules.some(
-        (s: { speaker?: string; isFinalDua?: boolean }) =>
-          s.speaker === 'Maulana Ismail Sahab' && s.isFinalDua === true,
+        (s: { speaker?: string; isFinalDua?: boolean; translations?: { gu?: { speaker?: string } } }) =>
+          s.speaker === 'Maulana Ismail Sahab' &&
+          s.isFinalDua === true &&
+          s.translations?.gu?.speaker === 'મૌલાના ઇસ્માઇલ સાહેબ',
       ),
     ).toBe(true);
+    expect(sabRes.body.data.translations?.gu?.venueName).toContain('ઈલોલ');
     expect(
       sabRes.body.data.documents.some(
         (d: { docType: string; url: string }) =>

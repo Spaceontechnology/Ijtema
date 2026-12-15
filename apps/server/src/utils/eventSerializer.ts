@@ -34,6 +34,7 @@ export function serializeEvent(
       speaker: s.speaker ? String(s.speaker) : undefined,
       description: s.description ? String(s.description) : undefined,
       instructions: s.instructions ? String(s.instructions) : undefined,
+      translations: s.translations as Record<string, { title?: string; speaker?: string; description?: string; instructions?: string }> | undefined,
     })),
     now: options.now,
   });
@@ -73,6 +74,7 @@ export async function syncNormalizedEventChildren(event: IIjtemaEvent): Promise<
         description: s.description,
         instructions: s.instructions,
         isFinalDua: Boolean(s.isFinalDua),
+        ...(s.translations ? { translations: s.translations } : {}),
       })),
     );
   }

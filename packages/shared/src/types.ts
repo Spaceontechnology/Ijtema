@@ -84,6 +84,17 @@ export interface EventScheduleDTO {
   description?: string;
   instructions?: string;
   isFinalDua?: boolean;
+  translations?: Partial<
+    Record<
+      SupportedLocale,
+      {
+        title?: string;
+        speaker?: string;
+        description?: string;
+        instructions?: string;
+      }
+    >
+  >;
 }
 
 export interface EventFacilityDTO {
@@ -115,7 +126,12 @@ export interface EventTranslationDTO {
   title?: string;
   summary?: string;
   description?: string;
+  venueName?: string;
+  venueAddress?: string;
   organizerName?: string;
+  importantInstructions?: string;
+  finalDuaTime?: string;
+  finalDuaInstructions?: string;
   guidelines?: string[];
   venueNotes?: string;
 }

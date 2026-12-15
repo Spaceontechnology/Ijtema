@@ -51,6 +51,10 @@ export interface IIjtemaEvent extends Document {
     description?: string;
     instructions?: string;
     isFinalDua?: boolean;
+    translations?: Record<
+      string,
+      { title?: string; speaker?: string; description?: string; instructions?: string }
+    >;
   }>;
   facilities: Array<{
     key: string;
@@ -151,6 +155,7 @@ const ijtemaEventSchema = new Schema<IIjtemaEvent>(
         description: { type: String },
         instructions: { type: String },
         isFinalDua: { type: Boolean, default: false },
+        translations: { type: Schema.Types.Mixed, default: {} },
       },
     ],
     facilities: [

@@ -13,6 +13,10 @@ export interface IEventSchedule extends Document {
   description?: string;
   instructions?: string;
   isFinalDua: boolean;
+  translations?: Record<
+    string,
+    { title?: string; speaker?: string; description?: string; instructions?: string }
+  >;
 }
 
 const eventScheduleSchema = new Schema<IEventSchedule>(
@@ -28,6 +32,7 @@ const eventScheduleSchema = new Schema<IEventSchedule>(
     description: { type: String, trim: true },
     instructions: { type: String, trim: true },
     isFinalDua: { type: Boolean, default: false },
+    translations: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true },
 );
