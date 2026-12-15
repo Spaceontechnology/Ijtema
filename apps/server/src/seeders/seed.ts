@@ -319,7 +319,7 @@ const DUMMY_EVENT_SLUGS = [
 ];
 
 export async function syncGujaratDecember2026Schedule(force = false): Promise<void> {
-  const SYNC_KEY = 'gujarat-dec-2026-v3';
+  const SYNC_KEY = 'gujarat-dec-2026-v4';
   if (!force) {
     const existingSetting = await Setting.findOne({ key: 'global' })
       .select('+syncedScheduleKeys')
@@ -401,17 +401,45 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
       continue;
     }
 
+    const isSabarkantha = item.slug === 'sabarkantha';
+    const sabarkanthaDocs = isSabarkantha
+      ? [
+          {
+            title: 'Ilol Ijtema Campus Layout Map (Dec 2026)',
+            docType: 'venue_map' as const,
+            url: '/images/maps/sabarkantha-ilol-dec-2026-map.jpg',
+            mimeType: 'image/jpeg',
+          },
+        ]
+      : [];
+
     const payload = {
       title: `${item.name} District Ijtema`,
       slug: eventSlug,
-      summary: `3-day District Ijtema in ${item.name}, Gujarat (${item.startDay} to ${item.endDay} December 2026, starting 3:00 PM IST and concluding 2:00 PM IST).`,
+      summary: isSabarkantha
+        ? '3-day Sabarkantha District Ijtema at Ilol - Panpur Road, Gujarat (15 to 17 December 2026, starting 3:00 PM IST and concluding 2:00 PM IST).'
+        : `3-day District Ijtema in ${item.name}, Gujarat (${item.startDay} to ${item.endDay} December 2026, starting 3:00 PM IST and concluding 2:00 PM IST).`,
       description: `3-day Tablighi Jamaat District Ijtema in ${item.name} District, Gujarat (${item.tr.gu}). Gathering begins on ${item.startDay} December 2026 at 3:00 PM IST, with Final Dua at approximately 12:00 PM IST and concluding departure up to 2:00 PM IST on ${item.endDay} December 2026.`,
       category: districtCategory._id,
       state: gujaratState._id,
       district: districtDoc._id,
       city: cityDoc._id,
-      venueName: `${item.name} District Ijtema Ground`,
-      venueAddress: `${item.name} District, Gujarat`,
+      venueName: isSabarkantha
+        ? 'Ilol Ijtema Ground (Ilol - Panpur Road)'
+        : `${item.name} District Ijtema Ground`,
+      venueAddress: isSabarkantha
+        ? 'Ilol - Panpur Road, Sabarkantha District, Gujarat'
+        : `${item.name} District, Gujarat`,
+      ...(isSabarkantha
+        ? {
+            entryExitInfo:
+              'Main campus approach from Ilol - Panpur Road; layout map marks Main Pandal (285 x 285 ft), Bayan/Jamat Pandal (150 x 350 ft), and Canteen (90 x 120 ft).',
+            parkingInfo:
+              'Two-wheeler parking near the Ilol - Panpur Road entrance and dedicated East-side Car Parking zones marked on the campus layout map.',
+            posterUrl: '/images/maps/sabarkantha-ilol-dec-2026-map.jpg',
+            documents: sabarkanthaDocs,
+          }
+        : {}),
       startDateTime: startDate,
       endDateTime: endDate,
       organizerName: `${item.name} District Organizing Committee`,
@@ -467,6 +495,22 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
         { key: 'wudu', label: 'Wudu Facilities', available: true },
         { key: 'toilets', label: 'Sanitation & Toilets', available: true },
         { key: 'accommodation', label: 'Attendee Tents', available: true },
+        ...(isSabarkantha
+          ? [
+              {
+                key: 'parking',
+                label: 'Two-Wheeler & Car Parking',
+                available: true,
+                details: 'Dedicated two-wheeler and car parking zones along Ilol - Panpur Road.',
+              },
+              {
+                key: 'food',
+                label: 'Canteen Zone',
+                available: true,
+                details: 'Marked 90 x 120 ft canteen area on campus map.',
+              },
+            ]
+          : []),
       ],
       publicationStatus: 'published' as const,
       overrideStatus: 'none' as const,
@@ -510,6 +554,18 @@ export async function syncGujaratDecember2026Schedule(force = false): Promise<vo
                   finalDua: payload.finalDua,
                   schedules: payload.schedules,
                   translations: payload.translations,
+                  ...(isSabarkantha
+                    ? {
+                        summary: payload.summary,
+                        venueName: payload.venueName,
+                        venueAddress: payload.venueAddress,
+                        entryExitInfo: payload.entryExitInfo,
+                        parkingInfo: payload.parkingInfo,
+                        posterUrl: payload.posterUrl,
+                        documents: payload.documents,
+                        facilities: payload.facilities,
+                      }
+                    : {}),
                 },
               },
           { new: true },

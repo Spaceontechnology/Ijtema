@@ -66,6 +66,7 @@ export function EventWizardPage() {
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [step, setStep] = useState(0);
+  const [uploadingTarget, setUploadingTarget] = useState<'poster' | 'venue_map' | 'document' | null>(null);
   const [form, setForm] = useState({
     title: '',
     slug: '',
@@ -270,12 +271,16 @@ export function EventWizardPage() {
     },
   });
 
-  const handleFileUpload = async (file: File, target: 'poster' | 'document') => {
+  const handleFileUpload = async (file: File, target: 'poster' | 'venue_map' | 'document') => {
+    setUploadingTarget(target);
     const fd = new FormData();
     fd.append('file', file);
-    fd.append('title', file.name);
-    fd.append('altText', file.name);
-    fd.append('kind', target === 'poster' ? 'poster' : 'document');
+    fd.append(
+      'title',
+      target === 'venue_map' ? `${form.title || 'Ijtema'} Venue Layout Map` : file.name,
+    );
+    fd.append('altText', target === 'venue_map' ? `${form.title || 'Ijtema'} campus layout map` : file.name);
+    fd.append('kind', target === 'poster' ? 'poster' : file.type.startsWith('image/') ? 'image' : 'document');
     try {
       const res = await apiRequest<{ url: string; mimeType: string; sizeBytes: number }>(
         '/admin/media',
@@ -284,13 +289,19 @@ export function EventWizardPage() {
       if (target === 'poster') {
         setForm((p) => ({ ...p, posterUrl: res.data.url }));
       } else {
+        const docType: EventDocumentDTO['docType'] =
+          target === 'venue_map'
+            ? 'venue_map'
+            : file.type.includes('pdf')
+              ? 'programme_pdf'
+              : 'other';
         setForm((p) => ({
           ...p,
           documents: [
             ...p.documents,
             {
-              title: file.name,
-              docType: file.type.includes('pdf') ? 'programme_pdf' : 'other',
+              title: target === 'venue_map' ? `${p.title || 'Ijtema'} Campus Map` : file.name,
+              docType,
               url: res.data.url,
               mimeType: res.data.mimeType,
               sizeBytes: res.data.sizeBytes,
@@ -298,9 +309,15 @@ export function EventWizardPage() {
           ],
         }));
       }
-      pushToast({ title: 'File uploaded', variant: 'success' });
+      pushToast({
+        title: target === 'venue_map' ? 'Venue map uploaded' : 'File uploaded',
+        description: isEdit ? 'Click Save Changes below to update the live listing.' : undefined,
+        variant: 'success',
+      });
     } catch (err) {
       pushToast({ title: 'Upload failed', description: (err as Error).message, variant: 'error' });
+    } finally {
+      setUploadingTarget(null);
     }
   };
 
@@ -1007,61 +1024,167 @@ export function EventWizardPage() {
         )}
 
         {step === 7 && (
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="ev-poster-file" className="mb-1 block text-sm font-semibold">
+          <div className="space-y-6">
+            <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] p-4 space-y-3">
+              <div>
+                <label htmlFor="ev-map-file" className="block text-sm font-bold text-[#064E3B]">
+                  Upload Campus / Venue Layout Map (Image or PDF, max 20 MB)
+                </label>
+                <p className="mt-0.5 text-xs text-[#475569]">
+                  Uploaded venue maps display automatically inside the Location and Downloads tabs on the public website.
+                </p>
+              </div>
+              <input
+                id="ev-map-file"
+                type="file"
+                disabled={uploadingTarget !== null}
+                accept="image/jpeg,image/png,image/webp,image/avif,image/svg+xml,application/pdf"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void handleFileUpload(file, 'venue_map');
+                }}
+                className="text-sm"
+              />
+              {uploadingTarget === 'venue_map' && (
+                <p className="text-xs font-semibold text-[#064E3B]">Uploading venue map...</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="ev-poster-file" className="block text-sm font-semibold">
                 Upload Event Poster (Optional)
               </label>
               <input
                 id="ev-poster-file"
                 type="file"
-                accept="image/*"
+                disabled={uploadingTarget !== null}
+                accept="image/jpeg,image/png,image/webp,image/avif,image/svg+xml"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (file) void handleFileUpload(file, 'poster');
                 }}
                 className="text-sm"
               />
+              {uploadingTarget === 'poster' && (
+                <p className="text-xs font-semibold text-[#064E3B]">Uploading poster...</p>
+              )}
               {form.posterUrl && (
-                <p className="mt-1 text-xs font-medium text-[#064E3B]">
-                  Attached poster: {form.posterUrl}
-                </p>
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3">
+                  <img
+                    src={form.posterUrl}
+                    alt="Attached poster preview"
+                    className="h-16 w-24 rounded-lg border border-[#E2E8F0] object-cover bg-white"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-[#064E3B]">{form.posterUrl}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, posterUrl: '' }))}
+                    className="min-h-[44px] rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-semibold text-[#B91C1C]"
+                  >
+                    Remove Poster
+                  </button>
+                </div>
               )}
             </div>
 
-            <div>
-              <label htmlFor="ev-doc-file" className="mb-1 block text-sm font-semibold">
-                Upload Downloadable Document (PDF / Map)
+            <div className="space-y-2">
+              <label htmlFor="ev-doc-file" className="block text-sm font-semibold">
+                Upload Additional Document (Programme PDF, Notice, or Route Map)
               </label>
               <input
                 id="ev-doc-file"
                 type="file"
-                accept="application/pdf,image/*"
+                disabled={uploadingTarget !== null}
+                accept="application/pdf,image/jpeg,image/png,image/webp,image/avif,image/svg+xml"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (file) void handleFileUpload(file, 'document');
                 }}
                 className="text-sm"
               />
+              {uploadingTarget === 'document' && (
+                <p className="text-xs font-semibold text-[#064E3B]">Uploading document...</p>
+              )}
+
               {form.documents.length > 0 && (
-                <ul className="mt-2 space-y-1 text-xs">
-                  {form.documents.map((d, i) => (
-                    <li key={i} className="flex items-center justify-between rounded-lg bg-[#F8FAF9] p-2">
-                      <span>{d.title}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            documents: form.documents.filter((_, idx) => idx !== i),
-                          })
-                        }
-                        className="text-[#DC2626]"
+                <ul className="mt-3 space-y-2.5 text-xs">
+                  {form.documents.map((d, i) => {
+                    const isImg =
+                      d.mimeType?.startsWith('image/') ||
+                      /\.(jpe?g|png|webp|avif|svg)(\?|$)/i.test(d.url);
+                    return (
+                      <li
+                        key={i}
+                        className="flex flex-col gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAF9] p-3 sm:flex-row sm:items-center"
                       >
-                        Remove
-                      </button>
-                    </li>
-                  ))}
+                        {isImg && (
+                          <img
+                            src={d.url}
+                            alt={d.title}
+                            className="h-16 w-24 shrink-0 rounded-lg border border-[#E2E8F0] object-cover bg-white"
+                          />
+                        )}
+                        <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+                          <input
+                            value={d.title}
+                            onChange={(e) =>
+                              setForm((p) => ({
+                                ...p,
+                                documents: p.documents.map((item, idx) =>
+                                  idx === i ? { ...item, title: e.target.value } : item,
+                                ),
+                              }))
+                            }
+                            aria-label={`Document ${i + 1} title`}
+                            className="min-h-[44px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#111827]"
+                          />
+                          <select
+                            value={d.docType}
+                            onChange={(e) =>
+                              setForm((p) => ({
+                                ...p,
+                                documents: p.documents.map((item, idx) =>
+                                  idx === i
+                                    ? {
+                                        ...item,
+                                        docType: e.target.value as EventDocumentDTO['docType'],
+                                      }
+                                    : item,
+                                ),
+                              }))
+                            }
+                            aria-label={`Document ${i + 1} type`}
+                            className="min-h-[44px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#111827]"
+                          >
+                            <option value="venue_map">Venue / Campus Map</option>
+                            <option value="route_map">Route Map</option>
+                            <option value="programme_pdf">Programme PDF</option>
+                            <option value="poster">Poster</option>
+                            <option value="guidelines">Guidelines</option>
+                            <option value="notice">Notice</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              documents: form.documents.filter((_, idx) => idx !== i),
+                            })
+                          }
+                          className="min-h-[44px] shrink-0 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-semibold text-[#B91C1C]"
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -1174,7 +1297,7 @@ export function EventWizardPage() {
         )}
 
         {/* Wizard Stepper Footer */}
-        <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4">
           <button
             type="button"
             disabled={step === 0}
@@ -1184,16 +1307,39 @@ export function EventWizardPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Previous</span>
           </button>
-          {step < STEPS.length - 1 && (
-            <button
-              type="button"
-              onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-sm font-semibold text-white"
-            >
-              <span>Next</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isEdit && step < STEPS.length - 1 && (
+              <button
+                type="button"
+                disabled={saveMutation.isPending}
+                onClick={() =>
+                  saveMutation.mutate(
+                    existingQuery.data?.data?.publicationStatus === 'draft'
+                      ? 'draft'
+                      : existingQuery.data?.data?.publicationStatus === 'pending_approval'
+                        ? 'pending_approval'
+                        : 'published',
+                  )
+                }
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#064E3B] bg-[#E8F5EC] px-4 text-sm font-semibold text-[#064E3B] hover:bg-[#064E3B] hover:text-white disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                <span>{saveMutation.isPending ? 'Saving...' : 'Save Changes'}</span>
+              </button>
+            )}
+
+            {step < STEPS.length - 1 && (
+              <button
+                type="button"
+                onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-sm font-semibold text-white"
+              >
+                <span>Next</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

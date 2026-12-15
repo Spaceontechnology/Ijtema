@@ -191,6 +191,11 @@ function EventDetailLoaded({
   const configuredFacilities = (event.facilities ?? []).filter((f) => f.available);
   const publicContacts = (event.contacts ?? []).filter((c) => c.isPublic !== false);
   const canonicalUrl = typeof window !== 'undefined' ? window.location.href : '';
+  const isImageAsset = (url?: string, mime?: string) =>
+    Boolean(mime?.startsWith('image/') || (url && /\.(jpe?g|png|webp|avif|svg)(\?|$)/i.test(url)));
+  const mapDocuments = (event.documents ?? []).filter(
+    (d) => d.docType === 'venue_map' || d.docType === 'route_map',
+  );
 
   const structuredData = {
     '@context': 'https://schema.org',
@@ -447,6 +452,39 @@ function EventDetailLoaded({
           </div>
         )}
 
+        {mapDocuments.length > 0 && (
+          <div className="rounded-2xl border border-[#CBD5E1] bg-white p-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[#111827]">Campus &amp; Venue Layout Map</h2>
+              <button
+                type="button"
+                onClick={() => onTabChange('location')}
+                className="min-h-[44px] rounded-xl border border-[#064E3B] bg-[#E8F5EC] px-4 text-xs font-bold text-[#064E3B] hover:bg-[#064E3B] hover:text-white"
+              >
+                Open Location Details
+              </button>
+            </div>
+            {mapDocuments.map((doc, idx) =>
+              isImageAsset(doc.url, doc.mimeType) ? (
+                <a
+                  key={idx}
+                  href={doc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAF9]"
+                >
+                  <img
+                    src={doc.url}
+                    alt={doc.title}
+                    loading="lazy"
+                    className="max-h-[460px] w-full object-contain"
+                  />
+                </a>
+              ) : null,
+            )}
+          </div>
+        )}
+
         {event.guidelines && event.guidelines.length > 0 && (
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
             <h2 className="text-base font-bold text-[#111827]">Attendee Guidelines</h2>
@@ -546,6 +584,48 @@ function EventDetailLoaded({
                 />
               </div>
             )}
+          </div>
+        )}
+
+        {mapDocuments.length > 0 && (
+          <div className="space-y-3 border-t border-[#E2E8F0] pt-4">
+            <h3 className="text-base font-bold text-[#111827]">Campus &amp; Venue Layout Map</h3>
+            <div className="grid grid-cols-1 gap-4">
+              {mapDocuments.map((doc, idx) => (
+                <div
+                  key={idx}
+                  className="space-y-3 rounded-xl border border-[#CBD5E1] bg-[#F8FAF9] p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-[#064E3B]">{doc.title}</p>
+                    <a
+                      href={doc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-semibold text-white hover:bg-[#047857]"
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                      <span>Open / Download Map</span>
+                    </a>
+                  </div>
+                  {isImageAsset(doc.url, doc.mimeType) && (
+                    <a
+                      href={doc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block overflow-hidden rounded-xl border border-[#E2E8F0] bg-white"
+                    >
+                      <img
+                        src={doc.url}
+                        alt={doc.title}
+                        loading="lazy"
+                        className="w-full max-h-[640px] object-contain"
+                      />
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>

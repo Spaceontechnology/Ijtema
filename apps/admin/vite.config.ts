@@ -10,6 +10,10 @@ const apiProxy = {
     target: 'http://localhost:5000',
     changeOrigin: true,
   },
+  '/images': {
+    target: 'http://localhost:5173',
+    changeOrigin: true,
+  },
 };
 
 export default defineConfig({

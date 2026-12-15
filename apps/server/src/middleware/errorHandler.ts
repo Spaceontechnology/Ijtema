@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import mongoose from 'mongoose';
 import { AppError } from '../utils/AppError.js';
@@ -37,6 +38,19 @@ export function errorHandler(
         path: i.path.join('.'),
         message: i.message,
       })),
+    });
+    return;
+  }
+
+  if (err instanceof MulterError) {
+    const msg =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded file exceeds the 20 MB maximum size.'
+        : `Upload failed: ${err.message}`;
+    res.status(400).json({
+      success: false,
+      code: 'UPLOAD_ERROR',
+      message: msg,
     });
     return;
   }

@@ -8,17 +8,19 @@ import { AppError } from '../utils/AppError.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const allowed = [
       'image/jpeg',
+      'image/jpg',
       'image/png',
       'image/webp',
+      'image/avif',
       'image/svg+xml',
       'application/pdf',
     ];
-    if (!allowed.includes(file.mimetype)) {
-      return cb(new AppError(400, 'Unsupported file format. Allowed: JPG, PNG, WebP, SVG, PDF.'));
+    if (!allowed.includes(file.mimetype.toLowerCase())) {
+      return cb(new AppError(400, 'Unsupported file format. Allowed: JPG, PNG, WebP, AVIF, SVG, PDF.'));
     }
     cb(null, true);
   },

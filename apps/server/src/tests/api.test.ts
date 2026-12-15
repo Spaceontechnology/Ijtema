@@ -727,4 +727,61 @@ describe('Ijtema India REST API', () => {
     expect(volLoginRes.status).toBe(200);
     expect(volLoginRes.body.data.user.role.slug).toBe('district_admin');
   });
+
+  it('includes Ilol campus layout map on Sabarkantha District Ijtema and supports admin map uploads', async () => {
+    const sabRes = await request(app).get('/api/v1/events/sabarkantha-district-ijtema-dec-2026');
+    expect(sabRes.status).toBe(200);
+    expect(sabRes.body.data.venueName).toContain('Ilol');
+    expect(
+      sabRes.body.data.documents.some(
+        (d: { docType: string; url: string }) =>
+          d.docType === 'venue_map' && d.url.includes('sabarkantha-ilol-dec-2026-map.jpg'),
+      ),
+    ).toBe(true);
+
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      email: env.adminSetupEmail,
+      password: env.adminSetupPassword,
+    });
+    expect(loginRes.status).toBe(200);
+    const adminToken = loginRes.body.data.accessToken as string;
+
+    const uploadRes = await request(app)
+      .post('/api/v1/admin/media')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .field('title', 'Test Route Map')
+      .field('kind', 'image')
+      .attach('file', Buffer.from('fake-png-content'), {
+        filename: 'route-map.png',
+        contentType: 'image/png',
+      });
+    expect(uploadRes.status).toBe(201);
+    expect(uploadRes.body.data.url).toMatch(/^\/uploads\/.*route-map\.png$/);
+
+    const patchRes = await request(app)
+      .patch(`/api/v1/admin/events/${sabRes.body.data._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        documents: [
+          ...sabRes.body.data.documents,
+          {
+            title: 'Test Route Map',
+            docType: 'venue_map',
+            url: uploadRes.body.data.url,
+            mimeType: 'image/png',
+          },
+        ],
+      });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.documents.length).toBeGreaterThanOrEqual(2);
+
+    // Clean up uploaded test file & restore original Sabarkantha document list
+    await request(app)
+      .patch(`/api/v1/admin/events/${sabRes.body.data._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ documents: sabRes.body.data.documents });
+    await request(app)
+      .delete(`/api/v1/admin/media/${uploadRes.body.data._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+  });
 });
